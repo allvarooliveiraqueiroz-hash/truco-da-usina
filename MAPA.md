@@ -27,7 +27,8 @@ Origem do `index.html`: artifact "Truco da Usina · Coruripe (Netlify)".
 | Setinhas ▲▼ | `posAntes()` e `seta()` |
 | Quem ganha de quem | `secConfrontos()` e `contra()` |
 | Histórico por dia | `secRodadas()` |
-| Imagem do dia (pódio) | `imagemDoDia()` e `compartilharDia()` |
+| Pódio na tela (dia, semana, mês, safra) | `podio()` e `secPodio()` |
+| Imagem do pódio | `imagemPodio()` e `compartilharPodio()` |
 | Jogadores / ficha | `secJogadores()` / `abrirFicha()` |
 | Fotos dos jogadores | `carregarFotos()`, `avatar()` e `recortarFoto()` |
 | Regras | `secRegras()` |

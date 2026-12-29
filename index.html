@@ -197,6 +197,14 @@ html.dark .res.v{color:#4fb883}html.dark .res.d{color:#ef7d6f}
 .pcard .av{width:48px;height:48px;font-size:24px;margin-bottom:10px}
 .corte{display:block;width:min(280px,100%);aspect-ratio:1;margin:18px auto 0;border-radius:50%;touch-action:none;cursor:grab;background:var(--line)}
 
+.podio{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;align-items:end;border-bottom:4px solid var(--ink)}
+.podio button{border:0;background:transparent;padding:0;text-align:center;cursor:pointer;min-width:0}
+.podio .av{width:76px;height:76px;font-size:38px;border:4px solid var(--pc)}
+.podio b{display:block;font:800 23px/1.05 "Barlow Condensed",sans-serif;text-transform:uppercase;margin:8px 0 2px;overflow-wrap:anywhere}
+.podio small{display:block;color:var(--muted);font-size:13px;margin-bottom:8px}
+.podio .deg{display:block;border-radius:14px 14px 0 0;background:var(--pc);color:#13221d;font:800 38px/1 "Barlow Condensed",sans-serif;padding-top:12px}
+.podio .deg i{display:block;font-style:normal;font-size:20px;margin-top:4px}
+
 /* jogadores */
 .jog-top{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:22px}
 .pgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
@@ -468,6 +476,7 @@ function seta(antes, key, i, per){
 const U = {
   modo: 'jogadores', per: 'dia', ref: hoje(), safra: safraAtual(), pessoa: '',
   graf: 'indice', gPer: 'safra', gMin: 10, /* gráfico: mínimo de jogos para entrar */
+  podPer: 'dia', podKey: '', /* pódio: período e qual deles ('' = o mais recente com jogo) */
   rodDia: '', /* '' = último dia com jogo, 'todos' = histórico inteiro */
   cfP: '', /* jogador aberto em Quem ganha de quem */
   form: { data: hoje(), modo: 'confronto', duplas: [novaDupla()], conf: [novoConf()] }
@@ -704,14 +713,48 @@ function secRodadas(){
       : '<div class="dash" style="color:var(--muted);font-size:18px">As rodadas salvas aparecem aqui — com data, duplas e pontos.</div>'}
   </div></div></section>`;
 }
-/* imagem do dia: desenha o pódio e a lista num canvas */
-async function imagemDoDia(d){
-  const W = 1080, rk = ranking(doDia(d), 'jogadores');
+/* pódio de um período: per = dia | semana | mes | safra; key = qual deles */
+const POD = { dia: ['Dia', 'do dia'], semana: ['Semana', 'da semana'], mes: ['Mês', 'do mês'], safra: ['Safra', 'da safra'] };
+const podChave = (per, d) => per === 'dia' ? d : per === 'semana' ? semana(d)[0] : per === 'mes' ? d.slice(0, 7) : String(safraDe(d));
+function podio(per, key){
+  const keys = [...new Set(diasComJogo().map(d => podChave(per, d)))];
+  if (!keys.includes(key)) key = keys[0];
+  if (!key) return null;
+  const rods = S.rodadas.filter(r => podChave(per, r.data) === key), rk = ranking(rods, 'jogadores');
   /* empate de verdade (mesmos pontos, V e D) divide a posição */
   rk.forEach((o, i) => { const a = rk[i - 1]; o.pos = a && a.pts === o.pts && a.v === o.v && a.d === o.d ? a.pos : i + 1; });
+  let label = `Safra ${key}`;
+  if (per === 'dia') label = diaLongo(key);
+  else if (per === 'semana'){ const A = parse(key), B = parse(semana(key)[1]); label = `${A.getDate()} ${MES[A.getMonth()]} – ${B.getDate()} ${MES[B.getMonth()]} ${B.getFullYear()}`; }
+  else if (per === 'mes') label = `${MESF[+key.slice(5) - 1]} ${key.slice(0, 4)}`;
+  const i = keys.indexOf(key);
+  return { per, key, rk, n: rods.length, label, titulo: `Pódio ${POD[per][1]}`, ant: keys[i + 1] || '', prox: keys[i - 1] || '' };
+}
+const PCOR = { 1: '#ecb440', 2: '#cfd3cd', 3: '#d9a273' };
+function secPodio(){
+  const p = podio(U.podPer, U.podKey); if (!p) return '';
+  const alt = { 1: 150, 2: 118, 3: 92 };
+  return `<section id="podio"><div class="wrap">
+    <p class="eyebrow">Pódio</p>
+    <h2 class="h2">${p.titulo}</h2>
+    <div class="chips" style="margin-top:18px">${Object.keys(POD).map(k => `<button class="chip ${k === p.per ? 'on' : ''}" data-podper="${k}">${POD[k][0].toUpperCase()}</button>`).join('')}</div>
+    <div class="datenav">
+      <button class="sq" data-podkey="${p.ant}" ${p.ant ? '' : 'disabled style="opacity:.35"'} aria-label="Pódio anterior">${ic('left')}</button>
+      <div class="dlabel">${p.label}</div>
+      <button class="sq" data-podkey="${p.prox}" ${p.prox ? '' : 'disabled style="opacity:.35"'} aria-label="Próximo pódio">${ic('right')}</button>
+    </div>
+    <div class="card"><div class="podio">${[1, 0, 2].map(i => { const o = p.rk[i]; return o ? `<button data-ficha="${esc(o.key)}" style="--pc:${PCOR[o.pos]}">${avatar(o.key)}<b>${esc(o.nome)}</b><small>${o.v}V · ${o.d}D</small><span class="deg" style="height:${alt[o.pos]}px">${o.pos}º<i>${o.pts} pts</i></span></button>` : '<span></span>'; }).join('')}</div>
+      <button class="btn-y btn-big" id="podImg" style="margin-top:20px">Imagem para o grupo</button></div>
+  </div></section>`;
+}
+
+/* imagem do pódio: desenha o pódio e a lista num canvas */
+async function imagemPodio(p){
+  const W = 1080, rk = p.rk;
   const temF = rk.some(o => foto(o.key)), desce = temF ? 130 : 0;
   const resto = rk.slice(3), H = 940 + desce + (resto.length ? resto.length * 66 + 30 : 0);
-  try { await Promise.all(['800 60px "Barlow Condensed"', '600 30px Inter', '400 24px "JetBrains Mono"'].map(f => document.fonts.load(f, 'Áç1'))); } catch (e) {}
+  /* internet lenta: não espera a fonte mais que 2 s */
+  try { await Promise.race([new Promise(ok => setTimeout(ok, 2000)), Promise.all(['800 60px "Barlow Condensed"', '600 30px Inter', '400 24px "JetBrains Mono"'].map(f => document.fonts.load(f, 'Áç1')))]); } catch (e) {}
   const imgs = {};
   await Promise.all(rk.map(async o => { if (!foto(o.key)) return; const m = new Image(); m.src = foto(o.key); try { await m.decode(); imgs[o.key] = m; } catch (e) {} }));
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
@@ -735,9 +778,9 @@ async function imagemDoDia(d){
   c.strokeStyle = 'rgba(154,88,29,.07)'; c.lineWidth = 2;
   for (let i = 0; i <= Math.max(W, H); i += 72){ c.beginPath(); c.moveTo(i, 0); c.lineTo(i, H); c.moveTo(0, i); c.lineTo(W, i); c.stroke(); }
   txt('TRUCO DA USINA · CORURIPE', 60, 78, 400, 28, MO, '#9a581d');
-  txt('PÓDIO DO DIA', 60, 206, 800, 112, BC, '#13221d');
-  txt(`${diaLongo(d)} · ${nRod(doDia(d).length)}`, 60, 254, 600, 34, IN, '#6a716b');
-  const alt = { 1: 340, 2: 260, 3: 200 }, cor = { 1: '#ecb440', 2: '#cfd3cd', 3: '#d9a273' }, base = 840 + desce;
+  txt(p.titulo.toUpperCase(), 60, 206, 800, 112, BC, '#13221d');
+  txt(`${p.label} · ${nRod(p.n)}`, 60, 254, 600, 34, IN, '#6a716b');
+  const alt = { 1: 340, 2: 260, 3: 200 }, cor = PCOR, base = 840 + desce;
   [[1, 60], [0, 390], [2, 720]].forEach(([i, x]) => {
     const o = rk[i]; if (!o) return;
     const h = alt[o.pos], y = base - h, m = x + 150;
@@ -762,12 +805,13 @@ async function imagemDoDia(d){
   txt('Vitória vale 3 · Derrota vale 0', W / 2, H - 28, 400, 24, IN, '#6a716b', 'center');
   return new Promise((ok, no) => cv.toBlob(b => b ? ok(b) : no(new Error('sem imagem')), 'image/png'));
 }
-async function compartilharDia(){
-  const d = diaAberto(diasComJogo()); if (!d || d === 'todos') return;
-  let blob; try { blob = await imagemDoDia(d); } catch (e) { return toast('Não consegui montar a imagem neste aparelho.'); }
-  const arq = new File([blob], `truco-${d}.png`, { type: 'image/png' }), url = URL.createObjectURL(blob);
+async function compartilharPodio(per, key){
+  const p = podio(per, key); if (!p) return;
+  toast('Montando a imagem…');
+  let blob; try { blob = await imagemPodio(p); } catch (e) { return toast('Não consegui montar a imagem neste aparelho.'); }
+  const arq = new File([blob], `truco-${p.per}-${p.key}.png`, { type: 'image/png' }), url = URL.createObjectURL(blob);
   let pode = false; try { pode = !!(navigator.canShare && navigator.canShare({ files: [arq] })); } catch (e) {}
-  abrir(`<h2>Imagem do dia</h2><img id="prev" src="${url}" alt="Pódio de ${diaLongo(d)}">
+  abrir(`<h2>${p.titulo}</h2><img id="prev" src="${url}" alt="${p.titulo}: ${p.label}">
     <div class="row"><a class="${pode ? 'btn-o' : 'btn-y'}" href="${url}" download="${arq.name}" style="text-decoration:none;color:${pode ? 'inherit' : '#13221d'}">Baixar</a>${pode ? '<button class="btn-y" id="mZ">Compartilhar</button>' : ''}</div>
     <button class="btn-o" id="mN" style="width:100%;margin-top:10px">Fechar</button>`, s => {
     s.querySelector('#mN').onclick = fechar;
@@ -836,7 +880,7 @@ function secRegras(){
 /* ================= render ================= */
 function render(){
   const y = window.scrollY, bx = $('#rodBox'), by = bx && [bx.dataset.dia, bx.scrollTop];
-  $('#app').innerHTML = secInicio() + secCampeoes() + secRanking() + secGrafico() + secLancar() + secRodadas() + secConfrontos() + secJogadores() + secRegras();
+  $('#app').innerHTML = secInicio() + secPodio() + secCampeoes() + secRanking() + secGrafico() + secLancar() + secRodadas() + secConfrontos() + secJogadores() + secRegras();
   const nb = $('#rodBox'); if (nb && by && nb.dataset.dia === by[0]) nb.scrollTop = by[1];
   window.scrollTo(0, y);
 }
@@ -1059,7 +1103,10 @@ document.addEventListener('click', e => {
   if (t.dataset.fmodo){ U.form.modo = t.dataset.fmodo; return render(); }
   if (t.dataset.graf){ U.graf = t.dataset.graf; return render(); }
   if (t.dataset.rodia){ U.rodDia = t.dataset.rodia; return render(); }
-  if (t.id === 'zap') return compartilharDia();
+  if (t.id === 'zap') return compartilharPodio('dia', diaAberto(diasComJogo()));
+  if (t.id === 'podImg') return compartilharPodio(U.podPer, U.podKey);
+  if (t.dataset.podper){ U.podPer = t.dataset.podper; U.podKey = ''; return render(); }
+  if (t.dataset.podkey){ U.podKey = t.dataset.podkey; return render(); }
   if (t.dataset.ir) return irPara(t.dataset.ir);
   if (t.hasAttribute('data-nova-pessoa')) return novaPessoa();
   if (t.dataset.rm !== undefined){ listaForm().splice(+t.dataset.rm, 1); return render(); }
