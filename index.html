@@ -169,6 +169,25 @@ h1 em{font-style:normal;color:var(--brown);display:block}
 .gl .gb i{display:block;height:100%}
 .gl .gb i:last-child{border-radius:0 4px 4px 0}
 
+.cf{display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:center;flex:1;min-width:0;line-height:1.25}
+.cf span:first-child{text-align:right}
+.cf .pl{font:800 20px/1 "Barlow Condensed",sans-serif;color:var(--brown);white-space:nowrap}
+.cf .g{font-weight:700}
+/* setinhas */
+.mv{font:600 12px Inter,sans-serif;margin-left:8px;white-space:nowrap;color:var(--muted)}
+.mv.s{color:var(--green)}.mv.c{color:var(--red)}
+html.dark .mv.s{color:#4fb883}html.dark .mv.c{color:#ef7d6f}
+/* confrontos */
+.vs{display:flex;align-items:center;gap:12px;margin:6px 0 14px}
+.vs::before,.vs::after{content:"";flex:1;height:1px;background:var(--line)}
+.placar{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:6px}
+.placar .mono{display:block;margin-bottom:10px;font-size:11.5px;letter-spacing:.12em}
+.lado{font:800 18px/1.1 "Barlow Condensed",sans-serif;text-transform:uppercase;color:var(--brown);margin:0 0 10px}
+.dest{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px}
+.dest b{display:block;font:800 26px/1.05 "Barlow Condensed",sans-serif;text-transform:uppercase;margin:10px 0 4px;overflow-wrap:anywhere}
+.dest .card{padding:16px}
+#prev{display:block;width:100%;max-height:62vh;object-fit:contain;border-radius:14px;margin-top:14px}
+
 /* jogadores */
 .jog-top{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:22px}
 .pgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
@@ -206,7 +225,7 @@ footer{border-top:1px solid var(--line);padding:28px 0 60px}
 .lbl{font:400 12px "JetBrains Mono",monospace;letter-spacing:.2em;color:var(--muted);text-transform:uppercase;margin:20px 0 4px;display:block}
 .txt{width:100%;border:1px solid var(--line);border-radius:14px;background:var(--chip);padding:14px 16px;font-size:18px}
 .danger{background:transparent;border:0;color:var(--red);font-weight:600;cursor:pointer;padding:12px;width:100%;margin-top:8px}
-#toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,160%);transition:transform .25s;background:#13221d;color:#fff;border-radius:18px;padding:14px 18px;z-index:60;width:calc(100% - 28px);max-width:460px;box-shadow:0 12px 32px rgba(0,0,0,.3);font-size:15px}
+#toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,calc(100% + 60px));transition:transform .25s;background:#13221d;color:#fff;border-radius:18px;padding:14px 18px;z-index:60;width:calc(100% - 28px);max-width:460px;box-shadow:0 12px 32px rgba(0,0,0,.3);font-size:15px}
 #toast.show{transform:translate(-50%,0)}
 #toast .tt{font:800 20px "Barlow Condensed",sans-serif;text-transform:uppercase;color:var(--yellow);display:block;margin-bottom:2px}
 #toast ul{margin:4px 0 0;padding:0;list-style:none}
@@ -304,7 +323,7 @@ function setStatus(estado){
 const rowPessoa = p => ({ id: p.id, nome: p.nome, criado_em: p.criadoEm || Date.now() });
 const rowRodada = r => ({ id: r.id, data: r.data, safra: r.safra, criado_em: r.criadoEm || Date.now(), duplas: r.duplas });
 const dePessoa = x => ({ id: x.id, nome: x.nome, criadoEm: Number(x.criado_em) });
-const deRodada = x => ({ id: x.id, data: x.data, safra: x.safra, criadoEm: Number(x.criado_em), duplas: (x.duplas || []).map(d => ({ a: d.a, b: d.b, v: +d.v || 0, d: +d.d || 0 })) });
+const deRodada = x => ({ id: x.id, data: x.data, safra: x.safra, criadoEm: Number(x.criado_em), duplas: (x.duplas || []).map(d => ({ a: d.a, b: d.b, v: +d.v || 0, d: +d.d || 0, ...(Array.isArray(d.c) && d.c.length === 2 ? { c: d.c } : {}) })) });
 
 async function gravar(tabela, row){
   if (!sb) throw new Error('sem banco');
@@ -389,12 +408,37 @@ const aprov = o => o.j ? o.v / o.j * 100 : 0;
 const indice = o => aprov(o) + o.v;
 const n1 = x => x.toFixed(1).replace('.', ',');
 
+const novaDupla = () => ({ a: '', b: '', v: 0, d: 0 });
+/* confronto: dupla 1 = a,b (x vitórias) contra dupla 2 = c,d (y vitórias) */
+const novoConf = () => ({ a: '', b: '', c: '', d: '', x: 0, y: 0 });
+
+/* posição de cada um antes do último dia de jogo do período (no DIA: posição no dia de jogo anterior) */
+function posAntes(rods, per, linhas){
+  if (!rods.length) return null;
+  let antes;
+  if (per === 'dia'){
+    const ant = diasComJogo().find(d => d < rods[0].data);
+    antes = ant ? doDia(ant) : [];
+  } else {
+    const ult = rods.reduce((m, r) => r.data > m ? r.data : m, '');
+    antes = rods.filter(r => r.data < ult);
+  }
+  return antes.length ? new Map(linhas(antes).map((o, i) => [o.key, i])) : null;
+}
+function seta(antes, key, i, per){
+  if (!antes) return '';
+  if (!antes.has(key)) return per === 'dia' ? '' : '<span class="mv">novo</span>';
+  const n = antes.get(key) - i;
+  return n > 0 ? `<span class="mv s" title="Subiu ${n}">▲${n}</span>` : n < 0 ? `<span class="mv c" title="Caiu ${-n}">▼${-n}</span>` : '<span class="mv" title="Manteve a posição">=</span>';
+}
+
 /* ================= estado da tela ================= */
 const U = {
   modo: 'jogadores', per: 'dia', ref: hoje(), safra: safraAtual(), pessoa: '',
   graf: 'indice', gPer: 'safra', gMin: 10, /* gráfico: mínimo de jogos para entrar */
   rodDia: '', /* '' = último dia com jogo, 'todos' = histórico inteiro */
-  form: { data: hoje(), duplas: [{ a: '', b: '', v: 0, d: 0 }] }
+  cfP: '', /* jogador aberto em Quem ganha de quem */
+  form: { data: hoje(), modo: 'confronto', duplas: [novaDupla()], conf: [novoConf()] }
 };
 
 /* ================= seções ================= */
@@ -446,6 +490,7 @@ function secRanking(){
   let rows = ranking(rods, U.modo);
   const total = rows.length;
   const posDe = new Map(rows.map((r, i) => [r.key, i]));
+  const antes = posAntes(rods, U.per, rs => ranking(rs, U.modo));
   if (U.pessoa) rows = rows.filter(r => r.ids.includes(U.pessoa));
   let label;
   if (U.per === 'dia') label = diaLabel(U.ref);
@@ -459,7 +504,7 @@ function secRanking(){
     const i = posDe.get(r.key);
     const cls = i === 0 && r.pts > 0 ? 'c' : (total >= 8 && i >= total - 4) ? 'z' : i < 4 ? 'g' : '';
     const click = U.modo === 'jogadores' ? `class="click" data-ficha="${esc(r.key)}"` : '';
-    return `<tr ${click}><td><span class="pos ${cls}"><i></i>${i + 1}</span></td><td class="nmc">${esc(r.nome)}</td><td class="n">${r.j}</td><td class="n">${r.v}</td><td class="n">${r.d}</td><td class="n pts">${r.pts}</td></tr>`;
+    return `<tr ${click}><td><span class="pos ${cls}"><i></i>${i + 1}</span></td><td class="nmc">${esc(r.nome)}${seta(antes, r.key, i, U.per)}</td><td class="n">${r.j}</td><td class="n">${r.v}</td><td class="n">${r.d}</td><td class="n pts">${r.pts}</td></tr>`;
   }).join('');
   return `<section id="ranking"><div class="wrap">
     <p class="eyebrow">Classificação</p>
@@ -497,7 +542,7 @@ function secRanking(){
         <button class="btn-y" style="font-size:18px;padding:14px 26px" ${Object.keys(S.pessoas).length ? 'data-ir="duplas">Lançar rodada' : 'data-nova-pessoa>Cadastrar pessoa'}</button></div>`}
       <div class="legend"><span><i style="background:var(--yellow2)"></i>CAMPEÃO</span><span><i style="background:var(--green)"></i>G4 — BRIGA PELO TÍTULO</span><span><i style="background:var(--red)"></i>Z4 — REBAIXADOS</span></div>
     </div>
-    <p class="note">${total} ${U.modo === 'jogadores' ? 'jogadores' : 'duplas'} na disputa. Com 8 ou mais, os 4 últimos entram na zona de rebaixamento — igual à tabela do Brasileirão.</p>
+    <p class="note">${total} ${U.modo === 'jogadores' ? 'jogadores' : 'duplas'} na disputa. Com 8 ou mais, os 4 últimos entram na zona de rebaixamento — igual à tabela do Brasileirão. ▲ subiu e ▼ caiu em relação ao dia de jogo anterior.</p>
   </div></section>`;
 }
 
@@ -505,7 +550,8 @@ function secGrafico(){
   const ind = U.graf === 'indice', val = ind ? indice : o => o.v;
   const rods = S.rodadas.filter(r => U.gPer === 'mes' ? noPeriodo(r, 'mes', hoje()) : r.safra === safraAtual());
   const todos = ranking(rods, 'jogadores');
-  const rows = todos.filter(o => o.j >= U.gMin).sort((a, b) => val(b) - val(a) || b.v - a.v || a.d - b.d || a.nome.localeCompare(b.nome, 'pt-BR'));
+  const linhas = rs => ranking(rs, 'jogadores').filter(o => o.j >= U.gMin).sort((a, b) => val(b) - val(a) || b.v - a.v || a.d - b.d || a.nome.localeCompare(b.nome, 'pt-BR'));
+  const rows = linhas(rods), antes = posAntes(rods, U.gPer, linhas);
   const fora = todos.filter(o => o.j < U.gMin).sort((a, b) => b.j - a.j);
   const max = rows.length ? Math.max(1, val(rows[0])) : 1;
   const larg = x => `width:${(x / max * 100).toFixed(2)}%`;
@@ -526,24 +572,25 @@ function secGrafico(){
     <div class="card">
       ${ind && rows.length ? '<div class="gleg"><span><i style="background:var(--g1)"></i>Aproveitamento</span><span><i style="background:var(--g2)"></i>Nº de vitórias</span></div>' : ''}
       ${rows.map((o, i) => `<button class="gl" data-ficha="${esc(o.key)}" title="${esc(o.nome)}: ${o.v}V ${o.d}D em ${o.j} jogos · ${n1(aprov(o))}% de aproveitamento">
-        <span class="gp">${i + 1}</span><span class="gn">${esc(o.nome)}<small>${ind ? `${n1(aprov(o))}% + ${o.v}V` : `${o.j} jogos · ${n1(aprov(o))}%`}</small></span>
+        <span class="gp">${i + 1}</span><span class="gn">${esc(o.nome)}${seta(antes, o.key, i, U.gPer)}<small>${ind ? `${n1(aprov(o))}% + ${o.v}V` : `${o.j} jogos · ${n1(aprov(o))}%`}</small></span>
         <span class="gv">${ind ? n1(val(o)) : o.v}</span>
         <span class="gb">${ind ? `<i style="${larg(aprov(o))};background:var(--g1)"></i>` : ''}<i style="${larg(o.v)};background:var(--g2)"></i></span></button>`).join('')
         || `<p style="color:var(--muted);margin:0">Ninguém chegou a ${U.gMin} jogo${U.gMin === 1 ? '' : 's'} neste período.</p>`}
     </div>
+    ${antes ? '<p class="note">▲ subiu e ▼ caiu em relação ao dia de jogo anterior.</p>' : ''}
     ${fora.length ? `<p class="note"><b>Fora por ter menos de ${U.gMin} jogos:</b> ${fora.map(o => `${esc(o.nome)} (${o.j})`).join(', ')}.</p>` : ''}
   </div></section>`;
 }
 
 function duplaPronta(x){ return x.a && x.b && x.a !== x.b && ((+x.v || 0) + (+x.d || 0)) > 0; }
 function secLancar(){
-  const f = U.form, ps = pessoasOrd(), s = safraDe(f.data);
+  const f = U.form, ps = pessoasOrd(), s = safraDe(f.data), cf = f.modo === 'confronto';
   const usados = (idx) => new Set(f.duplas.flatMap((x, i) => i === idx ? [] : [x.a, x.b]).filter(Boolean));
   const opts = (sel, ph, idx, outro) => `<option value="">${ph}</option>` + ps.map(p => {
     const dis = (usados(idx).has(p.id) || p.id === outro) && p.id !== sel;
     return `<option value="${esc(p.id)}" ${p.id === sel ? 'selected' : ''} ${dis ? 'disabled' : ''}>${esc(p.nome)}</option>`;
   }).join('');
-  const cards = f.duplas.map((x, i) => `
+  const cards = cf ? cardsConf(ps) : f.duplas.map((x, i) => `
     <div class="dupla-c" data-i="${i}">
       <div class="dupla-h"><div><span class="mono">Dupla ${i + 1}</span>${x.a && x.b ? `<span class="nomes">${esc(duplaNome(x.a, x.b))}</span>` : ''}</div>
         ${f.duplas.length > 1 ? `<button class="xbtn" data-rm="${i}" aria-label="Remover dupla">${ic('x')}</button>` : ''}</div>
@@ -557,19 +604,49 @@ function secLancar(){
     </div>`).join('');
   return `<section id="duplas"><div class="wrap"><div class="card" style="padding:26px 22px">
     <div class="lanc-top"><h2 class="h2" style="font-size:42px">Duplas do dia</h2><span class="badge">3 PTS / VITÓRIA</span></div>
-    <p class="lead">Escolha o dia, coloque as duplas do jeito que rolou e quantas vitórias e derrotas cada uma terminou.</p>
+    <div class="chips">
+      <button class="chip ${cf ? 'on' : ''}" data-fmodo="confronto" style="letter-spacing:.06em">CONFRONTO</button>
+      <button class="chip ${cf ? '' : 'on'}" data-fmodo="dupla" style="letter-spacing:.06em">SÓ UMA DUPLA</button>
+    </div>
+    <p class="lead">${cf ? 'Coloque as duas duplas e quantas cada uma ganhou. <b>Lance uma vez só:</b> já vale para os 4 jogadores.' : 'Coloque a dupla e quantas vitórias e derrotas ela teve. Assim não conta em Quem ganha de quem.'}</p>
     <div class="flabel">${ic('cal')}<span class="mono">Dia da rodada</span></div>
     <input class="inp" type="date" id="fData" value="${f.data}" max="${hoje()}">
     <p class="mono" style="margin:14px 0 22px">Safra ${s} · Encerra 31/03/${s}</p>
     ${ps.length < 2 ? `<div class="dash" style="margin-bottom:4px"><p style="color:var(--muted);font-size:18px;margin:0 0 18px">Cadastre as pessoas da pelada para montar as duplas e lançar os resultados.</p><button class="btn-o" data-nova-pessoa>${ic('userPlus')}Cadastrar pessoa</button></div>` : ''}
     <div id="dcards">${cards}</div>
-    <button class="add-d" id="addD">${ic('plus')}Adicionar dupla</button>
+    <button class="add-d" id="addD">${ic('plus')}Adicionar ${cf ? 'confronto' : 'dupla'}</button>
     <button class="btn-o" data-nova-pessoa style="margin-top:18px">${ic('userPlus')}Nova pessoa</button>
     <button class="btn-y btn-big" id="salvarR" style="margin-top:18px">${ic('check', 'width:24px;height:24px')}Salvar rodada</button>
     <p class="mono resumo" id="resumo">${resumoTxt()}</p>
   </div></div></section>`;
 }
+function confPronto(x){ return x.a && x.b && x.c && x.d && new Set([x.a, x.b, x.c, x.d]).size === 4 && ((+x.x || 0) + (+x.y || 0)) > 0; }
+const confMexido = x => x.a || x.b || x.c || x.d || +x.x || +x.y;
+function cardsConf(ps){
+  const f = U.form;
+  return f.conf.map((x, i) => {
+    const opts = (k, ph) => `<option value="">${ph}</option>` + ps.map(p => `<option value="${esc(p.id)}" ${p.id === x[k] ? 'selected' : ''} ${p.id !== x[k] && [x.a, x.b, x.c, x.d].includes(p.id) ? 'disabled' : ''}>${esc(p.nome)}</option>`).join('');
+    const nm = (p, q, alt) => p && q ? esc(duplaNome(p, q)) : alt;
+    return `<div class="dupla-c" data-i="${i}">
+      <div class="dupla-h"><span class="mono">Confronto ${i + 1}</span>${f.conf.length > 1 ? `<button class="xbtn" data-rm="${i}" aria-label="Remover confronto">${ic('x')}</button>` : ''}</div>
+      <p class="lado">Dupla 1</p>
+      <select class="sel" data-f="a" aria-label="Dupla 1, jogador 1">${opts('a', 'Jogador 1')}</select>
+      <select class="sel" data-f="b" aria-label="Dupla 1, jogador 2">${opts('b', 'Jogador 2')}</select>
+      <div class="vs"><span class="mono">contra</span></div>
+      <p class="lado">Dupla 2</p>
+      <select class="sel" data-f="c" aria-label="Dupla 2, jogador 1">${opts('c', 'Jogador 1')}</select>
+      <select class="sel" data-f="d" aria-label="Dupla 2, jogador 2">${opts('d', 'Jogador 2')}</select>
+      <div class="placar">
+        <label><span class="mono">Vitórias ${nm(x.a, x.b, 'dupla 1')}</span><input class="inp" data-f="x" type="number" inputmode="numeric" min="0" value="${+x.x || 0}"></label>
+        <label><span class="mono">Vitórias ${nm(x.c, x.d, 'dupla 2')}</span><input class="inp" data-f="y" type="number" inputmode="numeric" min="0" value="${+x.y || 0}"></label>
+      </div>
+    </div>`; }).join('');
+}
 function resumoTxt(){
+  if (U.form.modo === 'confronto'){
+    const p = U.form.conf.filter(confPronto), pts = p.reduce((n, x) => n + 3 * ((+x.x || 0) + (+x.y || 0)), 0);
+    return `${p.length} confronto${p.length === 1 ? '' : 's'} pronto${p.length === 1 ? '' : 's'} · ${pts} pts somados na tabela`;
+  }
   const prontas = U.form.duplas.filter(duplaPronta);
   const pts = prontas.reduce((n, x) => n + 3 * (+x.v || 0), 0);
   return `${prontas.length} dupla${prontas.length === 1 ? '' : 's'} pronta${prontas.length === 1 ? '' : 's'} · ${pts} pts somados na tabela`;
@@ -578,12 +655,14 @@ function resumoTxt(){
 const diasComJogo = () => [...new Set(S.rodadas.map(r => r.data))].sort((a, b) => b.localeCompare(a));
 const diaAberto = dias => U.rodDia === 'todos' || dias.includes(U.rodDia) ? U.rodDia : dias[0];
 const doDia = d => S.rodadas.filter(r => r.data === d).sort((a, b) => b.criadoEm - a.criadoEm);
+const ehConf = r => r.duplas.length === 2 && !!r.duplas[0].c && !!r.duplas[1].c;
+const linhaConf = r => { const [p, q] = r.duplas; return `<div class="cf"><span class="${p.v > q.v ? 'g' : ''}">${esc(duplaNome(p.a, p.b))}</span><span class="pl">${p.v} × ${q.v}</span><span class="${q.v > p.v ? 'g' : ''}">${esc(duplaNome(q.a, q.b))}</span></div>`; };
 const nRod = n => `${n} rodada${n === 1 ? '' : 's'}`;
 function secRodadas(){
   const dias = diasComJogo(), dia = diaAberto(dias), i = dias.indexOf(dia);
   const meses = [...new Set(dias.map(d => d.slice(0, 7)))];
   const bloco = d => { const rs = doDia(d); return `<div class="rod-dia"><span>${diaLongo(d)}</span><span class="mono">${nRod(rs.length)}</span></div>` +
-    rs.map(r => r.duplas.map((x, k) => `<div class="rod-i"><span>${esc(duplaNome(x.a, x.b))}</span><span class="r">${x.v}V · ${x.d}D · <b>+${3 * x.v}</b></span>${k ? '<span style="width:25px"></span>' : `<button class="xbtn" data-delr="${esc(r.id)}" aria-label="Apagar rodada">${ic('trash')}</button>`}</div>`).join('')).join(''); };
+    rs.map(r => ehConf(r) ? `<div class="rod-i">${linhaConf(r)}<button class="xbtn" data-delr="${esc(r.id)}" aria-label="Apagar rodada">${ic('trash')}</button></div>` : r.duplas.map((x, k) => `<div class="rod-i"><span>${esc(duplaNome(x.a, x.b))}</span><span class="r">${x.v}V · ${x.d}D · <b>+${3 * x.v}</b></span>${k ? '<span style="width:25px"></span>' : `<button class="xbtn" data-delr="${esc(r.id)}" aria-label="Apagar rodada">${ic('trash')}</button>`}</div>`).join('')).join(''); };
   return `<section id="rodadas" style="border-top:0;padding-top:0"><div class="wrap"><div class="card" style="padding:26px 22px">
     <div class="flabel" style="gap:14px">${ic('cal', 'color:var(--brown);width:26px;height:26px')}<h2 class="h2" style="font-size:38px;margin:0">Rodadas lançadas</h2></div>
     <p class="lead" style="margin-bottom:18px">${dias.length ? `${nRod(S.rodadas.length)} em ${dias.length} dia${dias.length === 1 ? '' : 's'}. Escolha o dia ou veja todos.` : 'Nenhuma rodada no histórico.'}</p>
@@ -593,18 +672,97 @@ function secRodadas(){
         <button class="sq" data-rodia="${i > 0 ? dias[i - 1] : ''}" ${i > 0 ? '' : 'disabled'} aria-label="Próximo dia">${ic('right')}</button>
       </div>
       <div class="rod-box" id="rodBox" data-dia="${dia}">${(dia === 'todos' ? dias : [dia]).map(bloco).join('')}</div>
-      ${dia === 'todos' ? '' : `<button class="btn-o" id="zap" style="width:100%;margin-top:14px">Compartilhar resumo do dia</button>`}`
+      ${dia === 'todos' ? '' : `<button class="btn-o" id="zap" style="width:100%;margin-top:14px">Imagem do dia para o grupo</button>`}`
       : '<div class="dash" style="color:var(--muted);font-size:18px">As rodadas salvas aparecem aqui — com data, duplas e pontos.</div>'}
   </div></div></section>`;
 }
+/* imagem do dia: desenha o pódio e a lista num canvas */
+async function imagemDoDia(d){
+  const W = 1080, rk = ranking(doDia(d), 'jogadores');
+  /* empate de verdade (mesmos pontos, V e D) divide a posição */
+  rk.forEach((o, i) => { const a = rk[i - 1]; o.pos = a && a.pts === o.pts && a.v === o.v && a.d === o.d ? a.pos : i + 1; });
+  const resto = rk.slice(3), H = 940 + (resto.length ? resto.length * 66 + 30 : 0);
+  try { await Promise.all(['800 60px "Barlow Condensed"', '600 30px Inter', '400 24px "JetBrains Mono"'].map(f => document.fonts.load(f, 'Áç1'))); } catch (e) {}
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const c = cv.getContext('2d');
+  const BC = '"Barlow Condensed",sans-serif', IN = 'Inter,sans-serif', MO = '"JetBrains Mono",monospace';
+  const txt = (t, x, y, peso, tam, fam, cor, al = 'left', max = 0) => {
+    c.textAlign = al; c.fillStyle = cor; c.font = `${peso} ${tam}px ${fam}`;
+    while (max && tam > 20 && c.measureText(t).width > max) c.font = `${peso} ${--tam}px ${fam}`;
+    c.fillText(t, x, y, max || undefined);
+  };
+  const cx = (x, y, w, h, rd, cor) => { c.fillStyle = cor; c.beginPath(); c.roundRect(x, y, w, h, rd); c.fill(); };
+  c.fillStyle = '#f6eedb'; c.fillRect(0, 0, W, H);
+  c.strokeStyle = 'rgba(154,88,29,.07)'; c.lineWidth = 2;
+  for (let i = 0; i <= Math.max(W, H); i += 72){ c.beginPath(); c.moveTo(i, 0); c.lineTo(i, H); c.moveTo(0, i); c.lineTo(W, i); c.stroke(); }
+  txt('TRUCO DA USINA · CORURIPE', 60, 78, 400, 28, MO, '#9a581d');
+  txt('PÓDIO DO DIA', 60, 206, 800, 112, BC, '#13221d');
+  txt(`${diaLongo(d)} · ${nRod(doDia(d).length)}`, 60, 254, 600, 34, IN, '#6a716b');
+  const alt = { 1: 340, 2: 260, 3: 200 }, cor = { 1: '#ecb440', 2: '#cfd3cd', 3: '#d9a273' }, base = 840;
+  [[1, 60], [0, 390], [2, 720]].forEach(([i, x]) => {
+    const o = rk[i]; if (!o) return;
+    const h = alt[o.pos], y = base - h, m = x + 150;
+    cx(x, y, 300, h, [22, 22, 0, 0], cor[o.pos]);
+    txt(o.nome.toUpperCase(), m, y - 66, 800, 62, BC, '#13221d', 'center', 300);
+    txt(`${o.v}V · ${o.d}D`, m, y - 24, 600, 30, IN, '#6a716b', 'center');
+    txt(`${o.pos}º`, m, y + 92, 800, 92, BC, '#13221d', 'center');
+    txt(`${o.pts} pts`, m, y + 150, 800, 48, BC, '#13221d', 'center');
+  });
+  c.fillStyle = '#13221d'; c.fillRect(60, base, 960, 6);
+  if (resto.length) cx(60, base + 36, 960, resto.length * 66 + 14, 24, '#fcfbf8');
+  resto.forEach((o, i) => {
+    const y = base + 88 + i * 66;
+    if (i){ c.fillStyle = '#e5dfd3'; c.fillRect(90, y - 45, 900, 2); }
+    txt(`${o.pos}º`, 90, y, 400, 28, MO, '#6a716b');
+    txt(o.nome, 180, y, 600, 34, IN, '#13221d', 'left', 480);
+    txt(`${o.v}V · ${o.d}D`, 840, y, 400, 28, IN, '#6a716b', 'right');
+    txt(`${o.pts} pts`, 990, y, 800, 40, BC, '#9a581d', 'right');
+  });
+  txt('Vitória vale 3 · Derrota vale 0', W / 2, H - 28, 400, 24, IN, '#6a716b', 'center');
+  return new Promise((ok, no) => cv.toBlob(b => b ? ok(b) : no(new Error('sem imagem')), 'image/png'));
+}
 async function compartilharDia(){
   const d = diaAberto(diasComJogo()); if (!d || d === 'todos') return;
-  const rk = ranking(doDia(d), 'jogadores');
-  const txt = `*Truco da Usina · ${diaLongo(d)}*\n${nRod(doDia(d).length)}\n\n` + rk.map((o, i) => `${i + 1}. ${o.nome}: ${o.pts} pts (${o.v}V ${o.d}D)`).join('\n');
-  try {
-    if (navigator.share) return await navigator.share({ text: txt });
-    await navigator.clipboard.writeText(txt); toast('<span class="tt">Resumo copiado</span>Agora é só colar no grupo.');
-  } catch (e) { if (e.name !== 'AbortError') toast('Não consegui compartilhar neste aparelho.'); }
+  let blob; try { blob = await imagemDoDia(d); } catch (e) { return toast('Não consegui montar a imagem neste aparelho.'); }
+  const arq = new File([blob], `truco-${d}.png`, { type: 'image/png' }), url = URL.createObjectURL(blob);
+  let pode = false; try { pode = !!(navigator.canShare && navigator.canShare({ files: [arq] })); } catch (e) {}
+  abrir(`<h2>Imagem do dia</h2><img id="prev" src="${url}" alt="Pódio de ${diaLongo(d)}">
+    <div class="row"><a class="${pode ? 'btn-o' : 'btn-y'}" href="${url}" download="${arq.name}" style="text-decoration:none;color:${pode ? 'inherit' : '#13221d'}">Baixar</a>${pode ? '<button class="btn-y" id="mZ">Compartilhar</button>' : ''}</div>
+    <button class="btn-o" id="mN" style="width:100%;margin-top:10px">Fechar</button>`, s => {
+    s.querySelector('#mN').onclick = fechar;
+    if (pode) s.querySelector('#mZ').onclick = async () => { try { await navigator.share({ files: [arq] }); } catch (e) { if (e.name !== 'AbortError') toast('Não consegui compartilhar. Use o botão Baixar.'); } };
+  });
+}
+
+/* ================= quem ganha de quem ================= */
+function contra(id){
+  const m = {};
+  for (const r of S.rodadas) if (ehConf(r)) for (const x of r.duplas) if (x.a === id || x.b === id)
+    for (const o of x.c){ const q = m[o] || (m[o] = { id: o, v: 0, d: 0 }); q.v += x.v; q.d += x.d; }
+  return Object.values(m).sort((a, b) => (b.v - b.d) - (a.v - a.d) || b.v - a.v || nome(a.id).localeCompare(nome(b.id), 'pt-BR'));
+}
+function secConfrontos(){
+  const com = new Set(S.rodadas.filter(ehConf).flatMap(r => r.duplas.flatMap(x => [x.a, x.b])));
+  const ps = pessoasOrd().filter(p => com.has(p.id));
+  let corpo;
+  if (!ps.length) corpo = `<div class="dash empty">${ic('users')}<h3>Nenhum confronto lançado ainda.</h3><p>Começa a contar no primeiro lançamento feito em Confronto. As rodadas antigas não dizem contra quem foi.</p><button class="btn-y" data-ir="duplas">Lançar confronto</button></div>`;
+  else {
+    const id = com.has(U.cfP) && S.pessoas[U.cfP] ? U.cfP : ps[0].id, ls = contra(id);
+    const f = ls[0], k = ls[ls.length - 1];
+    const cartao = (t, o, ok) => `<div class="card"><span class="mono">${t}</span><b>${ok ? esc(nome(o.id)) : '—'}</b><span style="color:var(--muted);font-size:14px">${ok ? `${o.v}V · ${o.d}D contra` : 'Ninguém por enquanto'}</span></div>`;
+    corpo = `<div class="flabel">${ic('user')}<span class="mono">Jogador</span></div>
+      <select class="sel" id="cfP">${ps.map(p => `<option value="${esc(p.id)}" ${p.id === id ? 'selected' : ''}>${esc(p.nome)}</option>`).join('')}</select>
+      <div class="dest">${cartao('Freguês', f, f && f.v > f.d)}${cartao('Carrasco', k, k && k.d > k.v)}</div>
+      <div class="card tbl"><table><thead><tr><th style="width:auto">CONTRA</th><th class="n">V</th><th class="n">D</th><th class="n">SALDO</th></tr></thead><tbody>
+      ${ls.map(o => `<tr><td class="nmc" style="width:auto">${esc(nome(o.id))}</td><td class="n">${o.v}</td><td class="n">${o.d}</td><td class="n pts">${o.v > o.d ? '+' : ''}${o.v - o.d}</td></tr>`).join('')}</tbody></table></div>
+      <p class="note">Conta só o que foi lançado em Confronto.</p>`;
+  }
+  return `<section id="confrontos"><div class="wrap">
+    <p class="eyebrow">Confrontos</p>
+    <h2 class="h2">Quem ganha de quem</h2>
+    <p class="lead">Escolha um jogador e veja contra quem ele ganha e contra quem ele perde.</p>
+    ${corpo}
+  </div></section>`;
 }
 
 function secJogadores(){
@@ -637,7 +795,7 @@ function secRegras(){
 /* ================= render ================= */
 function render(){
   const y = window.scrollY, bx = $('#rodBox'), by = bx && [bx.dataset.dia, bx.scrollTop];
-  $('#app').innerHTML = secInicio() + secCampeoes() + secRanking() + secGrafico() + secLancar() + secRodadas() + secJogadores() + secRegras();
+  $('#app').innerHTML = secInicio() + secCampeoes() + secRanking() + secGrafico() + secLancar() + secRodadas() + secConfrontos() + secJogadores() + secRegras();
   const nb = $('#rodBox'); if (nb && by && nb.dataset.dia === by[0]) nb.scrollTop = by[1];
   window.scrollTo(0, y);
 }
@@ -646,7 +804,7 @@ const irPara = id => { const el = document.getElementById(id); if (el) el.scroll
 /* ================= toast / modal ================= */
 let tT;
 function toast(html, ms = 4500){ const t = $('#toast'); t.innerHTML = html; t.classList.add('show'); clearTimeout(tT); tT = setTimeout(() => t.classList.remove('show'), ms); }
-function abrir(html, montar){ $('#sheet').innerHTML = html; $('#modal').hidden = false; if (montar) montar($('#sheet')); }
+function abrir(html, montar){ $('#toast').classList.remove('show'); $('#sheet').innerHTML = html; $('#modal').hidden = false; if (montar) montar($('#sheet')); }
 function fechar(){ $('#modal').hidden = true; $('#sheet').innerHTML = ''; if (renderPend){ renderPend = false; render(); } }
 $('#modal').addEventListener('click', e => { if (e.target.id === 'modal') fechar(); });
 function confirmar(titulo, texto, ok, fn){
@@ -727,7 +885,9 @@ function abrirFicha(id){
     s.querySelector('#bLanc').onclick = () => {
       fechar();
       const f = U.form;
-      if (!f.duplas.some(x => x.a === id || x.b === id)){
+      if (f.modo === 'confronto'){
+        if (!f.conf.some(x => [x.a, x.b, x.c, x.d].includes(id))){ const livre = f.conf.find(x => !confMexido(x)); if (livre) livre.a = id; else f.conf.push({ ...novoConf(), a: id }); }
+      } else if (!f.duplas.some(x => x.a === id || x.b === id)){
         const livre = f.duplas.find(x => !x.a && !x.b);
         if (livre) livre.a = id; else f.duplas.push({ a: id, b: '', v: 0, d: 0 });
       }
@@ -739,6 +899,7 @@ function abrirFicha(id){
         try { await apagar('truco_pessoas', id); } catch (err) { return falhou('apagar'); }
         delete S.pessoas[id];
         U.form.duplas.forEach(x => { if (x.a === id) x.a = ''; if (x.b === id) x.b = ''; });
+        U.form.conf.forEach(x => { for (const k of 'abcd') if (x[k] === id) x[k] = ''; });
         if (U.pessoa === id) U.pessoa = '';
         salvarLocal(); render();
       });
@@ -755,25 +916,50 @@ function moverRef(dir){
   else { d.setDate(1); d.setMonth(d.getMonth() + dir); }
   U.ref = iso(d);
 }
+const listaForm = () => U.form.modo === 'confronto' ? U.form.conf : U.form.duplas;
 let salvandoRodada = false;
-async function salvarRodada(){
+function montarRodadas(){
+  const f = U.form, base = () => ({ id: novoId(), data: f.data, safra: safraDe(f.data), criadoEm: Date.now() });
+  if (f.modo === 'confronto'){
+    const i = f.conf.findIndex(x => !confPronto(x) && confMexido(x));
+    if (i >= 0){ toast(`O Confronto ${i + 1} está incompleto: escolha os 4 jogadores e quantas cada dupla ganhou.`); return null; }
+    const p = f.conf.filter(confPronto);
+    if (!p.length){ toast('Escolha os 4 jogadores e quantas cada dupla ganhou.'); return null; }
+    return p.map(x => { const v = +x.x || 0, y = +x.y || 0; return { ...base(), duplas: [{ a: x.a, b: x.b, v, d: y, c: [x.c, x.d] }, { a: x.c, b: x.d, v: y, d: v, c: [x.a, x.b] }] }; });
+  }
+  const i = f.duplas.findIndex(x => !duplaPronta(x) && (x.a || x.b || +x.v || +x.d));
+  if (i >= 0){ toast(`A Dupla ${i + 1} está incompleta: escolha os 2 jogadores e lance V ou D.`); return null; }
+  const p = f.duplas.filter(duplaPronta);
+  if (!p.length){ toast('Monte pelo menos uma dupla com os dois jogadores e as vitórias ou derrotas.'); return null; }
+  return [{ ...base(), duplas: p.map(x => ({ a: x.a, b: x.b, v: +x.v || 0, d: +x.d || 0 })) }];
+}
+/* o confronto já vale para as duas duplas: avisa se o mesmo jogo parece ter sido lançado antes */
+function repetida(rs){
+  const ch = (a, b) => [a, b].sort().join('|');
+  for (const n of rs.flatMap(r => r.duplas)) for (const v of doDia(rs[0].data).flatMap(r => r.duplas))
+    if (ch(n.a, n.b) === ch(v.a, v.b) && (n.c || v.c) && (!n.c || !v.c || ch(...n.c) === ch(...v.c))) return n;
+  return null;
+}
+function salvarRodada(){
   if (salvandoRodada) return;
-  const f = U.form;
-  const prontas = f.duplas.filter(duplaPronta);
-  if (!prontas.length){ toast('Monte pelo menos uma dupla com os dois jogadores e as vitórias ou derrotas.'); return; }
-  const meio = f.duplas.filter(x => !duplaPronta(x) && (x.a || x.b || +x.v || +x.d));
-  if (meio.length){ toast(`A Dupla ${f.duplas.indexOf(meio[0]) + 1} está incompleta: escolha os 2 jogadores e lance V ou D.`); return; }
-  const r = { id: novoId(), data: f.data, safra: safraDe(f.data), criadoEm: Date.now(), duplas: prontas.map(x => ({ a: x.a, b: x.b, v: +x.v || 0, d: +x.d || 0 })) };
+  const rs = montarRodadas(); if (!rs) return;
+  const rep = repetida(rs);
+  if (rep) return confirmar('Já foi lançado?', `${duplaNome(rep.a, rep.b)} já tem resultado em ${diaLabel(rs[0].data)}. Se for o mesmo jogo, cancele para não contar duas vezes.`, 'É outro jogo, salvar', () => gravarRodadas(rs));
+  return gravarRodadas(rs);
+}
+async function gravarRodadas(rs){
   salvandoRodada = true;
   const bt = $('#salvarR'); if (bt) bt.disabled = true;
-  try { await gravar('truco_rodadas', rowRodada(r)); }
+  try { await gravar('truco_rodadas', rs.map(rowRodada)); }
   catch (err) { salvandoRodada = false; if (bt) bt.disabled = false; return falhou('salvar a rodada'); }
   salvandoRodada = false;
-  S.rodadas.push(r); salvarLocal(); setStatus('ok');
-  U.form = { data: f.data, duplas: [{ a: '', b: '', v: 0, d: 0 }] };
-  U.per = 'dia'; U.ref = r.data; U.rodDia = r.data; U.safra = r.safra;
+  const ids = new Set(rs.map(r => r.id));
+  S.rodadas = [...S.rodadas.filter(r => !ids.has(r.id)), ...rs]; salvarLocal(); setStatus('ok');
+  const { data, safra } = rs[0];
+  U.form = { data, modo: U.form.modo, duplas: [novaDupla()], conf: [novoConf()] };
+  U.per = 'dia'; U.ref = data; U.rodDia = data; U.safra = safra;
   render();
-  toast(`<span class="tt">Rodada salva · ${diaLabel(r.data)}</span><ul>${r.duplas.map(x => `<li><span>${esc(duplaNome(x.a, x.b))}</span><span>${x.v}V ${x.d}D · <b>+${3 * x.v}</b></span></li>`).join('')}</ul>`, 6000);
+  toast(`<span class="tt">Rodada salva · ${diaLabel(data)}</span><ul>${rs.flatMap(r => r.duplas).map(x => `<li><span>${esc(duplaNome(x.a, x.b))}</span><span>${x.v}V ${x.d}D · <b>+${3 * x.v}</b></span></li>`).join('')}</ul>`, 6000);
 }
 
 document.addEventListener('click', e => {
@@ -784,13 +970,14 @@ document.addEventListener('click', e => {
   if (t.dataset.modo){ U.modo = t.dataset.modo; return render(); }
   if (t.dataset.per){ U.per = t.dataset.per; if (U.per !== 'safra') U.ref = U.ref || hoje(); return render(); }
   if (t.dataset.nav){ moverRef(+t.dataset.nav); return render(); }
+  if (t.dataset.fmodo){ U.form.modo = t.dataset.fmodo; return render(); }
   if (t.dataset.graf){ U.graf = t.dataset.graf; return render(); }
   if (t.dataset.rodia){ U.rodDia = t.dataset.rodia; return render(); }
   if (t.id === 'zap') return compartilharDia();
   if (t.dataset.ir) return irPara(t.dataset.ir);
   if (t.hasAttribute('data-nova-pessoa')) return novaPessoa();
-  if (t.dataset.rm !== undefined){ U.form.duplas.splice(+t.dataset.rm, 1); return render(); }
-  if (t.id === 'addD'){ U.form.duplas.push({ a: '', b: '', v: 0, d: 0 }); render(); const cs = document.querySelectorAll('.dupla-c'); cs[cs.length - 1].scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
+  if (t.dataset.rm !== undefined){ listaForm().splice(+t.dataset.rm, 1); return render(); }
+  if (t.id === 'addD'){ listaForm().push(U.form.modo === 'confronto' ? novoConf() : novaDupla()); render(); const cs = document.querySelectorAll('.dupla-c'); cs[cs.length - 1].scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
   if (t.id === 'salvarR') return salvarRodada();
   if (t.dataset.delr){
     const r = S.rodadas.find(x => x.id === t.dataset.delr); if (!r) return;
@@ -803,20 +990,21 @@ document.addEventListener('click', e => {
 document.addEventListener('change', e => {
   const t = e.target;
   if (t.id === 'fSafra'){ U.safra = +t.value; U.per = 'safra'; return render(); }
+  if (t.id === 'cfP'){ U.cfP = t.value; return render(); }
   if (t.id === 'gPer'){ U.gPer = t.value; return render(); }
   if (t.id === 'gMin'){ U.gMin = +t.value; return render(); }
   if (t.id === 'fRodDia'){ U.rodDia = t.value; return render(); }
   if (t.id === 'fPessoa'){ U.pessoa = t.value; return render(); }
   if (t.id === 'fData'){ if (t.value) U.form.data = t.value; return render(); }
   const c = t.closest('.dupla-c');
-  if (c && t.tagName === 'SELECT'){ U.form.duplas[+c.dataset.i][t.dataset.f] = t.value; render(); }
+  if (c && t.tagName === 'SELECT'){ listaForm()[+c.dataset.i][t.dataset.f] = t.value; render(); }
 });
 document.addEventListener('input', e => {
   const t = e.target, c = t.closest('.dupla-c');
   if (!c || t.tagName !== 'INPUT') return;
-  const x = U.form.duplas[+c.dataset.i];
+  const x = listaForm()[+c.dataset.i];
   x[t.dataset.f] = Math.max(0, parseInt(t.value, 10) || 0);
-  c.querySelector('[data-pts]').textContent = 3 * x.v;
+  const pt = c.querySelector('[data-pts]'); if (pt) pt.textContent = 3 * x.v;
   $('#resumo').textContent = resumoTxt();
 });
 document.addEventListener('focusin', e => { if (e.target.matches('.inp[type=number]')) e.target.select(); });

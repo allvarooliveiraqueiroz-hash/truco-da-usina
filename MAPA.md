@@ -8,6 +8,7 @@
 | `MAPA.md` | Este mapa |
 
 Banco: Supabase, tabelas `truco_pessoas` e `truco_rodadas`.
+Em `duplas` (coluna de `truco_rodadas`), `c` = os 2 adversários; só existe no que foi lançado em Confronto.
 Site: https://allvarooliveiraqueiroz-hash.github.io/truco-da-usina/ (GitHub Pages: push na branch padrão publica sozinho).
 Link antigo: https://truco-da-usina.netlify.app (Netlify, versão anterior, mesmo banco).
 Origem do `index.html`: artifact "Truco da Usina · Coruripe (Netlify)".
@@ -15,15 +16,17 @@ Origem do `index.html`: artifact "Truco da Usina · Coruripe (Netlify)".
 | Quer mudar | Mexa em (`index.html`) |
 |---|---|
 | Cores | `:root` e `html.dark` |
-| Pontos e desempate | `ranking()`; o "3 pontos" também está em `secLancar`, `resumoTxt`, `secRodadas`, `salvarRodada` e nos textos |
+| Pontos e desempate | `ranking()`; o "3 pontos" também está em `secLancar`, `resumoTxt`, `secRodadas`, `gravarRodadas` e nos textos |
 | Datas da safra | `safraDe()` |
 | Tela inicial / campeões | `secInicio()` / `secCampeoes()` |
 | Tabela, G4 e Z4 | `secRanking()` |
 | Gráfico (aproveitamento + vitórias / vitórias) | `secGrafico()`; fórmula em `aprov()` e `indice()` |
 | Mínimo de jogos do gráfico (10) | `gMin` em `const U` |
-| Lançar rodada | `secLancar()` e `salvarRodada()` |
+| Lançar rodada | `secLancar()`, `cardsConf()` (confronto), `montarRodadas()` e `gravarRodadas()` |
+| Setinhas ▲▼ | `posAntes()` e `seta()` |
+| Quem ganha de quem | `secConfrontos()` e `contra()` |
 | Histórico por dia | `secRodadas()` |
-| Resumo para o grupo | `compartilharDia()` |
+| Imagem do dia (pódio) | `imagemDoDia()` e `compartilharDia()` |
 | Jogadores / ficha | `secJogadores()` / `abrirFicha()` |
 | Regras | `secRegras()` |
 | Conexão com o banco | `SUPA_URL`, `carregar()`, `gravar()`, `apagar()` |
