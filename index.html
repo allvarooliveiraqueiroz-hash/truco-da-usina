@@ -1,0 +1,842 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Truco da Usina · Coruripe</title>
+<meta name="theme-color" content="#ecb440">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%23ecb440'/%3E%3Crect width='14' height='10' x='5' y='7' rx='1.5' fill='none' stroke='%2313221d' stroke-width='2'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{
+  --bg:#f8f6f0; --hero:#f6eedb; --card:#fcfbf8; --line:#e5dfd3; --ink:#13221d; --muted:#6a716b;
+  --yellow:#ecb440; --yellow2:#f3b21a; --brown:#9a581d; --soft:#f6ecd4; --softline:#efd9a4;
+  --green:#256b47; --red:#c0392b; --chip:#fdfcf9; --grid:rgba(154,88,29,.07); --head:rgba(248,246,240,.94);
+  --g1:#9a581d; --g2:#d99a1c;
+}
+html.dark{
+  --bg:#111613; --hero:#171c18; --card:#1a201c; --line:#2b332e; --ink:#eef0ea; --muted:#9aa39c;
+  --soft:#2a2516; --softline:#5a4a22; --chip:#1a201c; --grid:rgba(236,180,64,.06); --head:rgba(17,22,19,.94);
+  --g1:#a05c26; --g2:#c98f18;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+button,input,select{font:inherit;color:inherit}
+svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+
+/* header */
+header{position:sticky;top:0;z-index:20;background:var(--head);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.hd{max-width:760px;margin:0 auto;padding:14px 16px;display:flex;align-items:center;gap:12px}
+.logo{width:46px;height:46px;border-radius:13px;background:var(--yellow);display:grid;place-items:center;color:#13221d;flex:none}
+.brand{flex:1;min-width:0}
+.brand b{display:block;white-space:nowrap;font:800 22px/1 "Barlow Condensed",sans-serif;text-transform:uppercase;letter-spacing:.01em}
+.brand span{display:flex;align-items:center;gap:8px;font:400 11px "JetBrains Mono",monospace;letter-spacing:.28em;color:var(--muted);margin-top:4px}
+.brand span i{width:7px;height:7px;border-radius:50%;background:var(--muted);flex:none}
+.brand span i.ok{background:var(--green)}.brand span i.off{background:var(--red)}
+.ico-btn{width:46px;height:46px;border-radius:50%;border:1px solid var(--line);background:var(--chip);display:grid;place-items:center;cursor:pointer;color:var(--muted)}
+.btn-y{display:inline-flex;align-items:center;justify-content:center;gap:8px;background:var(--yellow);color:#13221d;border:0;border-radius:999px;padding:12px 18px;font-weight:600;cursor:pointer;white-space:nowrap}
+.btn-y:active{filter:brightness(.95)}
+.btn-y:disabled{opacity:.6;cursor:wait}
+.btn-o{display:inline-flex;align-items:center;justify-content:center;gap:10px;background:var(--chip);border:1px solid var(--line);border-radius:999px;padding:12px 18px;font-weight:600;cursor:pointer}
+.btn-big{width:100%;border-radius:18px;padding:18px;font-size:19px}
+
+@media(max-width:480px){.hd .logo,.dk{display:none}.brand span{letter-spacing:.12em;white-space:nowrap}}
+
+/* layout */
+.wrap{max-width:760px;margin:0 auto;padding:0 16px}
+section{border-top:1px solid var(--line);padding:46px 0 50px;scroll-margin-top:76px}
+.eyebrow{font:500 13px "JetBrains Mono",monospace;letter-spacing:.3em;color:var(--brown);text-transform:uppercase;margin:0 0 12px}
+.h2{font:800 46px/.95 "Barlow Condensed",sans-serif;text-transform:uppercase;margin:0 0 12px}
+.lead{color:var(--muted);font-size:18px;margin:0 0 22px}
+.mono{font:400 12.5px "JetBrains Mono",monospace;letter-spacing:.22em;text-transform:uppercase;color:var(--muted)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:22px}
+.card.gold{background:var(--soft);border-color:var(--softline)}
+.dash{border:1.5px dashed var(--line);border-radius:18px;padding:20px}
+
+/* hero */
+#inicio{border-top:0;background:var(--hero);background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:44px 44px;padding-top:50px}
+.pill{display:inline-flex;align-items:center;gap:10px;border:1.5px solid var(--softline);border-radius:999px;padding:8px 16px;font:500 12.5px "JetBrains Mono",monospace;letter-spacing:.24em;color:var(--brown);text-transform:uppercase}
+.pill i{width:7px;height:7px;border-radius:50%;background:var(--brown)}
+h1{font:800 clamp(46px,13vw,76px)/.92 "Barlow Condensed",sans-serif;text-transform:uppercase;margin:26px 0 22px;letter-spacing:-.005em}
+h1 em{font-style:normal;color:var(--brown);display:block}
+.hero-p{font-size:19px;color:var(--muted);margin:0 0 34px}
+.hero-p b{color:var(--ink)}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.stat{min-height:150px;display:flex;flex-direction:column;justify-content:space-between;cursor:default}
+.stat .t{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+.stat .t .mono{font-size:11.5px}
+.stat .t svg{color:var(--muted)}
+.stat.gold .t svg,.stat.gold .mono{color:var(--brown)}
+.stat .v{font:800 44px/1 "Barlow Condensed",sans-serif;margin-top:18px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.stat.gold .v{color:var(--brown);font-size:34px}
+
+/* campeoes */
+.champs{display:grid;gap:14px}
+.champ{cursor:pointer;text-align:left;width:100%}
+.champ .t{display:flex;justify-content:space-between;align-items:center}
+.champ .t svg{color:var(--brown);width:24px;height:24px}
+.champ .n{font:800 32px/1.05 "Barlow Condensed",sans-serif;text-transform:uppercase;margin:22px 0 14px;min-height:34px}
+.champ .n.vazio{font-size:40px;line-height:.7}
+
+/* ranking */
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:999px;padding:5px;background:var(--chip);margin-bottom:20px}
+.seg button{border:0;background:transparent;border-radius:999px;padding:10px 18px;display:inline-flex;gap:10px;align-items:center;font-weight:600;color:var(--muted);cursor:pointer}
+.seg button.on{background:var(--bg);color:var(--ink);box-shadow:0 0 0 1px var(--line)}
+.chips{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px}
+.chip{border:1px solid var(--line);background:var(--chip);border-radius:999px;padding:12px 20px;font:500 13px "JetBrains Mono",monospace;letter-spacing:.2em;cursor:pointer;color:var(--muted)}
+.chip.on{background:var(--yellow2);border-color:var(--yellow2);color:#13221d}
+.datenav{display:flex;align-items:center;gap:10px;margin-bottom:22px;flex-wrap:wrap}
+.sq{width:50px;height:50px;border-radius:14px;border:1px solid var(--line);background:var(--chip);display:grid;place-items:center;cursor:pointer}
+.dlabel{height:50px;border-radius:14px;border:1px solid var(--line);background:var(--chip);display:flex;align-items:center;padding:0 18px;font-weight:600;font-size:17px}
+.flabel{display:flex;align-items:center;gap:10px;margin:0 0 10px}
+.flabel svg{width:18px;height:18px;color:var(--muted)}
+.sel{width:100%;appearance:none;-webkit-appearance:none;border:1px solid var(--line);border-radius:18px;background:var(--chip) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22' viewBox='0 0 24 24' fill='none' stroke='%236a716b' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 18px center;padding:16px 50px 16px 20px;font-size:18px;margin-bottom:22px;min-height:58px}
+.camp{display:flex;justify-content:space-between;gap:12px;align-items:flex-end;margin-bottom:18px}
+.camp .mono{color:var(--brown);display:flex;gap:10px;align-items:center}
+.camp .mono svg{width:22px;height:22px}
+.camp .nm{font:800 34px/1 "Barlow Condensed",sans-serif;text-transform:uppercase;margin:20px 0 12px}
+.camp .pts{font:800 64px/1 "Barlow Condensed",sans-serif;color:var(--brown);text-align:right}
+.camp .pts .mono{color:var(--muted);display:block;font-size:12px;margin-top:6px}
+.tbl{padding:0;overflow:hidden}
+.tbl table{width:100%;border-collapse:collapse}
+.tbl th{font:400 12px "JetBrains Mono",monospace;letter-spacing:.2em;color:var(--muted);text-align:left;padding:18px 10px;background:var(--bg);border-bottom:1px solid var(--line)}
+.tbl td{padding:14px 10px;border-bottom:1px solid var(--line);font-size:15px}
+.tbl th.n,.tbl td.n{text-align:center;width:42px}
+.tbl th:first-child,.tbl td:first-child{padding-left:22px;width:52px}
+.tbl tr.click{cursor:pointer}
+@media(max-width:480px){.tbl th.n,.tbl td.n{width:32px;padding-left:4px;padding-right:4px}.tbl th{letter-spacing:.06em}.tbl th:first-child,.tbl td:first-child{padding-left:14px;width:44px}.tbl td.pts{padding-right:10px}}
+.tbl td.pts{font:800 22px "Barlow Condensed",sans-serif;color:var(--brown)}
+.tbl .pos{display:inline-flex;align-items:center;gap:6px;font:500 13px "JetBrains Mono",monospace}
+.tbl .pos i{width:8px;height:8px;border-radius:50%;background:transparent}
+.pos.c i{background:var(--yellow2)}.pos.g i{background:var(--green)}.pos.z i{background:var(--red)}
+.tbl .nmc{font-weight:600}
+.tbl .sub{font-size:12px;color:var(--muted);font-weight:400}
+.empty{text-align:center;padding:46px 22px}
+.empty svg{width:40px;height:40px;color:var(--muted);stroke-width:1.6}
+.empty h3{font-size:20px;margin:16px 0 4px;font-weight:600}
+.empty p{color:var(--muted);margin:0 0 20px}
+.legend{display:flex;flex-wrap:wrap;gap:12px 26px;padding:16px 22px 18px;border-top:1px solid var(--line);background:var(--bg)}
+.legend span{display:inline-flex;align-items:center;gap:10px;font:400 12px "JetBrains Mono",monospace;letter-spacing:.18em;color:var(--muted)}
+.legend i{width:11px;height:11px;border-radius:50%}
+.note{color:var(--muted);margin:20px 0 0}
+
+/* lançar */
+.lanc-top{display:flex;justify-content:space-between;gap:14px;align-items:flex-start}
+.badge{border:1px solid var(--line);border-radius:999px;padding:9px 16px;font:400 12px "JetBrains Mono",monospace;letter-spacing:.2em;color:var(--muted);white-space:nowrap}
+.inp{width:100%;border:1px solid var(--line);border-radius:18px;background:var(--chip);padding:16px 18px;font-size:18px;text-align:center;min-height:62px}
+.inp:focus,.sel:focus{outline:2px solid var(--yellow);border-color:transparent}
+.dupla-c{border:1px solid var(--line);border-radius:22px;padding:20px;margin-top:18px;background:var(--card)}
+.dupla-h{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:16px}
+.dupla-h .mono{color:var(--ink);font-size:13.5px}
+.dupla-h .nomes{display:block;font:800 22px/1.1 "Barlow Condensed",sans-serif;letter-spacing:0;text-transform:uppercase;color:var(--brown);margin-top:6px}
+.xbtn{border:0;background:transparent;color:var(--muted);cursor:pointer;padding:4px}
+.dupla-c .sel{margin-bottom:12px}
+.vd{display:grid;grid-template-columns:1fr 1fr 82px;gap:12px;align-items:end;margin-top:12px}
+.vd .mono{display:block;margin-bottom:10px}
+.ptsbox{border:1px solid var(--line);border-radius:18px;background:var(--bg);text-align:center;padding:8px 4px;min-height:62px}
+.ptsbox .mono{font-size:11px;margin:0}
+.ptsbox b{display:block;font:800 26px/1 "Barlow Condensed",sans-serif;color:var(--brown);margin-top:4px}
+.add-d{width:100%;margin-top:18px;border:1.5px dashed var(--line);border-radius:18px;background:transparent;padding:20px;font-size:19px;color:var(--muted);cursor:pointer;display:flex;align-items:center;justify-content:center;gap:10px}
+.resumo{text-align:center;margin-top:20px}
+
+/* rodadas */
+
+.rod-nav{display:grid;grid-template-columns:50px 1fr 50px;gap:10px;margin-bottom:14px}
+.rod-nav .sel{margin:0;min-height:50px;padding:10px 44px 10px 16px;font-size:16px;border-radius:14px}
+.rod-nav .sq:disabled{opacity:.35;cursor:default}
+.rod-box{border:1px solid var(--line);border-radius:18px;background:var(--bg);max-height:430px;overflow:auto}
+.rod-dia{position:sticky;top:0;background:var(--soft);padding:9px 16px;display:flex;justify-content:space-between;gap:10px;font:800 17px "Barlow Condensed",sans-serif;text-transform:uppercase}
+.rod-dia .mono{font-size:11px;align-self:center}
+.rod-i{display:flex;align-items:center;gap:10px;padding:7px 10px 7px 16px;border-top:1px solid var(--line);font-size:15px}
+.rod-i>span:first-child{flex:1;min-width:0}
+.rod-i .r{color:var(--muted);white-space:nowrap}.rod-i .r b{color:var(--brown)}
+.rod-i .xbtn svg{width:17px;height:17px;display:block}
+
+/* gráfico */
+.gf{display:flex;flex-wrap:wrap;gap:0 14px}
+.gf>div{flex:1 1 200px}
+.gleg{display:flex;flex-wrap:wrap;gap:6px 20px;margin-bottom:12px;font-size:14px;color:var(--muted)}
+.gleg span{display:inline-flex;align-items:center;gap:8px}
+.gleg i{width:11px;height:11px;border-radius:3px}
+.gl{display:grid;grid-template-columns:26px 1fr 58px;gap:4px 8px;align-items:center;width:100%;border:0;border-top:1px solid var(--line);background:transparent;text-align:left;padding:10px 0;cursor:pointer}
+.gl:first-of-type{border-top:0}
+.gl .gp{font:500 13px "JetBrains Mono",monospace;color:var(--muted)}
+.gl .gn{font-weight:600}.gl .gn small{font-weight:400;font-size:13px;color:var(--muted);margin-left:8px;white-space:nowrap}
+.gl .gv{font:800 24px/1 "Barlow Condensed",sans-serif;text-align:right;grid-row:1/3;grid-column:3}
+.gl .gb{grid-column:2;display:flex;gap:2px;height:12px}
+.gl .gb i{display:block;height:100%}
+.gl .gb i:last-child{border-radius:0 4px 4px 0}
+
+/* jogadores */
+.jog-top{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:22px}
+.pgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.pcard{text-align:left;cursor:pointer;padding:18px}
+.pcard b{display:block;font:800 22px/1.1 "Barlow Condensed",sans-serif;text-transform:uppercase}
+.pcard .mono{font-size:11px;margin-top:8px;display:block}
+
+/* regras */
+.regra{position:relative;margin-bottom:16px;padding:28px 26px}
+.regra .ic{width:56px;height:56px;border-radius:16px;background:var(--soft);display:grid;place-items:center;color:var(--brown)}
+.regra .num{position:absolute;right:24px;top:20px;font:800 64px/1 "Barlow Condensed",sans-serif;color:var(--line)}
+.regra h3{font:800 30px/1 "Barlow Condensed",sans-serif;text-transform:uppercase;margin:28px 0 12px}
+.regra p{color:var(--muted);font-size:18px;margin:0}
+
+footer{border-top:1px solid var(--line);padding:28px 0 60px}
+.ft{display:flex;align-items:center;gap:12px}
+.ft b{font:800 18px "Barlow Condensed",sans-serif;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+
+/* modal / toast */
+#modal{position:fixed;inset:0;background:rgba(10,15,12,.55);z-index:50;display:flex;align-items:flex-end;justify-content:center}
+#modal[hidden]{display:none}
+.sheet{background:var(--bg);width:100%;max-width:560px;border-radius:24px 24px 0 0;padding:24px 20px 30px;max-height:92vh;overflow:auto}
+@media(min-width:620px){#modal{align-items:center}.sheet{border-radius:24px}}
+.sheet h2{font:800 34px/1 "Barlow Condensed",sans-serif;text-transform:uppercase;margin:0 0 6px}
+.sheet .row{display:flex;gap:10px;margin-top:18px}
+.sheet .row>*{flex:1}
+.fstats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:18px 0}
+.fstats div{border:1px solid var(--line);border-radius:14px;text-align:center;padding:10px 4px;background:var(--card)}
+.fstats b{display:block;font:800 28px/1 "Barlow Condensed",sans-serif}
+.fstats .mono{font-size:10.5px}
+.fstats .p b{color:var(--brown)}
+.flist{margin:6px 0 0;padding:0;list-style:none}
+.flist li{display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--line);font-size:15px}
+.flist li span:last-child{color:var(--muted)}
+.lbl{font:400 12px "JetBrains Mono",monospace;letter-spacing:.2em;color:var(--muted);text-transform:uppercase;margin:20px 0 4px;display:block}
+.txt{width:100%;border:1px solid var(--line);border-radius:14px;background:var(--chip);padding:14px 16px;font-size:18px}
+.danger{background:transparent;border:0;color:var(--red);font-weight:600;cursor:pointer;padding:12px;width:100%;margin-top:8px}
+#toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,160%);transition:transform .25s;background:#13221d;color:#fff;border-radius:18px;padding:14px 18px;z-index:60;width:calc(100% - 28px);max-width:460px;box-shadow:0 12px 32px rgba(0,0,0,.3);font-size:15px}
+#toast.show{transform:translate(-50%,0)}
+#toast .tt{font:800 20px "Barlow Condensed",sans-serif;text-transform:uppercase;color:var(--yellow);display:block;margin-bottom:2px}
+#toast ul{margin:4px 0 0;padding:0;list-style:none}
+#toast li{display:flex;justify-content:space-between;gap:10px;padding:2px 0}
+#toast li b{color:var(--yellow)}
+</style>
+</head>
+<body>
+<header>
+  <div class="hd">
+    <div class="logo"><svg class="i" viewBox="0 0 24 24"><rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" x2="22" y1="10" y2="10"/></svg></div>
+    <div class="brand"><b>Truco da Usina</b><span><i id="dot"></i><em id="status" style="font-style:normal">CONECTANDO…</em></span></div>
+    <button class="ico-btn" id="tema" aria-label="Alternar tema"></button>
+    <button class="btn-y" id="hLancar"><svg class="i" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg>Lançar<span class="dk">rodada</span></button>
+  </div>
+</header>
+<main id="app"></main>
+<div id="toast"></div>
+<div id="modal" hidden><div class="sheet" id="sheet"></div></div>
+
+<script>
+/* ================= banco (Supabase) ================= */
+const SUPA_URL = 'https://enyakdtuncmeyjolbdhm.supabase.co';
+const SUPA_KEY = 'sb_publishable_xqNDjZLgX_IqS0aDZtERSA_sLV2UINr';
+let sb = null;
+try { sb = window.supabase.createClient(SUPA_URL, SUPA_KEY, { auth: { persistSession: false } }); } catch (e) { sb = null; }
+
+/* ================= ícones ================= */
+const IC = {
+  layers:'<path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/>',
+  users:'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+  cal:'<rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01M16 18h.01"/>',
+  crown:'<path d="M11.562 3.266a.5.5 0 0 1 .876 0L15.39 8.87a1 1 0 0 0 1.516.294L21.183 5.5a.5.5 0 0 1 .798.519l-2.834 10.246a1 1 0 0 1-.956.734H5.81a1 1 0 0 1-.957-.734L2.02 6.02a.5.5 0 0 1 .798-.519l4.276 3.664a1 1 0 0 0 1.516-.294z"/><path d="M5 21h14"/>',
+  medal:'<path d="M7.21 15 2.66 7.14a2 2 0 0 1 .13-2.2L4.4 2.8A2 2 0 0 1 6 2h12a2 2 0 0 1 1.6.8l1.6 2.14a2 2 0 0 1 .14 2.2L16.79 15"/><path d="M11 12 5.12 2.2M13 12l5.88-9.8M8 7h8"/><circle cx="12" cy="17" r="5"/><path d="M12 18v-2h-.5"/>',
+  trophy:'<path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/>',
+  left:'<path d="m15 18-6-6 6-6"/>', right:'<path d="m9 18 6-6-6-6"/>',
+  user:'<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
+  userPlus:'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/>',
+  plus:'<path d="M5 12h14M12 5v14"/>', check:'<path d="M20 6 9 17l-5-5"/>',
+  up:'<path d="M22 7 13.5 15.5 8.5 10.5 2 17"/><path d="M16 7h6v6"/>', down:'<path d="M22 17 13.5 8.5 8.5 13.5 2 7"/><path d="M16 17h6v-6"/>',
+  trash:'<path d="M3 6h18M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>',
+  x:'<path d="M18 6 6 18M6 6l12 12"/>',
+  pencil:'<path d="M21.17 6.81a1 1 0 0 0-3.99-3.99L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5z"/><path d="m15 5 4 4"/>',
+  moon:'<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',
+  sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>',
+  card:'<rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" x2="22" y1="10" y2="10"/>'
+};
+const ic = (n, st='') => `<svg class="i" viewBox="0 0 24 24" ${st ? `style="${st}"` : ''}>${IC[n]}</svg>`;
+
+/* ================= utilidades ================= */
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const novoId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const pad = n => String(n).padStart(2, '0');
+const iso = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const parse = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+const hoje = () => iso(new Date());
+const DIAS = ['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
+const MES = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
+const MESF = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
+const diaLabel = s => { const d = parse(s); return `${DIAS[d.getDay()]}, ${d.getDate()} ${MES[d.getMonth()]}`; };
+const diaLongo = s => { const d = parse(s); return `${DIAS[d.getDay()]}, ${d.getDate()} ${MES[d.getMonth()]} ${d.getFullYear()}`; };
+const safraDe = s => { const d = parse(s); return d.getMonth() >= 3 ? d.getFullYear() + 1 : d.getFullYear(); };
+const safraAtual = () => safraDe(hoje());
+function semana(s){
+  const d = parse(s), dow = (d.getDay() + 6) % 7;
+  const ini = new Date(d); ini.setDate(d.getDate() - dow);
+  const fim = new Date(ini); fim.setDate(ini.getDate() + 6);
+  return [iso(ini), iso(fim)];
+}
+function noPeriodo(r, per, ref, safra){
+  if (per === 'safra') return r.safra === safra;
+  if (per === 'dia') return r.data === ref;
+  if (per === 'mes') return r.data.slice(0, 7) === ref.slice(0, 7);
+  const [a, b] = semana(ref); return r.data >= a && r.data <= b;
+}
+
+/* ================= dados ================= */
+/* O banco (Supabase) é a fonte oficial. O localStorage guarda só uma cópia para abrir rápido. */
+const CHAVE = 'truco-usina-coruripe-v1';
+const CHAVE_MIGRADO = 'truco-usina-migrado-supabase';
+let S = { pessoas: {}, rodadas: [] };
+let local = null;
+try { const d = JSON.parse(localStorage.getItem(CHAVE) || 'null'); if (d) { local = { pessoas: d.pessoas || {}, rodadas: d.rodadas || [] }; S = { pessoas: { ...local.pessoas }, rodadas: [...local.rodadas] }; } } catch (e) {}
+function salvarLocal(){ try { localStorage.setItem(CHAVE, JSON.stringify(S)); } catch (e) {} }
+
+let online = false;
+function setStatus(estado){
+  const dot = $('#dot'), st = $('#status');
+  online = estado === 'ok';
+  dot.className = estado === 'ok' ? 'ok' : estado === 'off' ? 'off' : '';
+  st.textContent = estado === 'ok' ? 'CORURIPE · ONLINE' : estado === 'off' ? 'SEM CONEXÃO' : 'CONECTANDO…';
+}
+
+const rowPessoa = p => ({ id: p.id, nome: p.nome, criado_em: p.criadoEm || Date.now() });
+const rowRodada = r => ({ id: r.id, data: r.data, safra: r.safra, criado_em: r.criadoEm || Date.now(), duplas: r.duplas });
+const dePessoa = x => ({ id: x.id, nome: x.nome, criadoEm: Number(x.criado_em) });
+const deRodada = x => ({ id: x.id, data: x.data, safra: x.safra, criadoEm: Number(x.criado_em), duplas: (x.duplas || []).map(d => ({ a: d.a, b: d.b, v: +d.v || 0, d: +d.d || 0 })) });
+
+async function gravar(tabela, row){
+  if (!sb) throw new Error('sem banco');
+  const { error } = await sb.from(tabela).upsert(row);
+  if (error) throw error;
+}
+async function apagar(tabela, id){
+  if (!sb) throw new Error('sem banco');
+  const { error } = await sb.from(tabela).delete().eq('id', id);
+  if (error) throw error;
+}
+function falhou(acao){
+  setStatus('off');
+  toast(`<span class="tt">Não salvou</span>Não consegui ${acao} no banco. Confira a internet e tente de novo.`, 6000);
+}
+
+let assinatura = '';
+let carregando = false, renderPend = false;
+async function carregar(){
+  if (!sb || carregando) return;
+  carregando = true;
+  try {
+    const [p, r] = await Promise.all([
+      sb.from('truco_pessoas').select('*'),
+      sb.from('truco_rodadas').select('*')
+    ]);
+    if (p.error || r.error) throw (p.error || r.error);
+    let jaMigrado = false; try { jaMigrado = localStorage.getItem(CHAVE_MIGRADO) === '1'; } catch (e) {}
+    const bancoVazio = !p.data.length && !r.data.length;
+    const temLocal = local && (Object.keys(local.pessoas).length || local.rodadas.length);
+    if (bancoVazio && temLocal && !jaMigrado){
+      /* primeiro uso: sobe o que já estava salvo neste aparelho */
+      const ps = Object.values(local.pessoas).map(rowPessoa), rs = local.rodadas.map(rowRodada);
+      if (ps.length){ const e = (await sb.from('truco_pessoas').upsert(ps)).error; if (e) throw e; }
+      if (rs.length){ const e = (await sb.from('truco_rodadas').upsert(rs)).error; if (e) throw e; }
+      try { localStorage.setItem(CHAVE_MIGRADO, '1'); } catch (e) {}
+      carregando = false; return carregar();
+    }
+    try { localStorage.setItem(CHAVE_MIGRADO, '1'); } catch (e) {}
+    S.pessoas = Object.fromEntries(p.data.map(dePessoa).map(x => [x.id, x]));
+    S.rodadas = r.data.map(deRodada);
+    salvarLocal();
+    setStatus('ok');
+    /* só redesenha se algo mudou, para não fechar listas abertas a cada 20 s */
+    const as = hoje() + JSON.stringify([p.data, r.data]);
+    if (as !== assinatura){ assinatura = as; renderSeguro(); }
+  } catch (e) {
+    setStatus('off');
+  } finally { carregando = false; }
+}
+function renderSeguro(){
+  const a = document.activeElement;
+  if (!$('#modal').hidden || (a && a.closest && a.closest('#duplas') && /INPUT|SELECT/.test(a.tagName))) { renderPend = true; return; }
+  render();
+}
+document.addEventListener('focusout', e => {
+  if (renderPend && e.target.closest && e.target.closest('#duplas')){
+    setTimeout(() => { const b = document.activeElement; if (renderPend && $('#modal').hidden && !(b && b.closest && b.closest('#duplas'))){ renderPend = false; render(); } }, 150);
+  }
+});
+
+const nome = id => S.pessoas[id] ? S.pessoas[id].nome : 'Pessoa removida';
+const duplaNome = (a, b) => `${nome(a)} & ${nome(b)}`;
+const pessoasOrd = () => Object.values(S.pessoas).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+
+function ranking(rods, modo){
+  const m = {};
+  for (const r of rods) for (const x of r.duplas){
+    const v = +x.v || 0, d = +x.d || 0;
+    const ks = modo === 'duplas' ? [[[x.a, x.b].sort().join('|'), [x.a, x.b]]] : [[x.a, [x.a]], [x.b, [x.b]]];
+    for (const [k, ids] of ks){
+      const o = m[k] || (m[k] = { key: k, ids, j: 0, v: 0, d: 0, pts: 0 });
+      o.j += v + d; o.v += v; o.d += d; o.pts += 3 * v;
+    }
+  }
+  return Object.values(m).map(o => ({ ...o, nome: o.ids.map(nome).join(' & ') }))
+    .sort((a, b) => b.pts - a.pts || b.v - a.v || a.d - b.d || a.nome.localeCompare(b.nome, 'pt-BR'));
+}
+
+/* aproveitamento = V / J × 100 · índice (planilha) = aproveitamento + nº de vitórias */
+const aprov = o => o.j ? o.v / o.j * 100 : 0;
+const indice = o => aprov(o) + o.v;
+const n1 = x => x.toFixed(1).replace('.', ',');
+
+/* ================= estado da tela ================= */
+const U = {
+  modo: 'jogadores', per: 'dia', ref: hoje(), safra: safraAtual(), pessoa: '',
+  graf: 'indice', gPer: 'safra', gMin: 10, /* gráfico: mínimo de jogos para entrar */
+  rodDia: '', /* '' = último dia com jogo, 'todos' = histórico inteiro */
+  form: { data: hoje(), duplas: [{ a: '', b: '', v: 0, d: 0 }] }
+};
+
+/* ================= seções ================= */
+function secInicio(){
+  const rodSafra = S.rodadas.filter(r => r.safra === safraAtual());
+  const duplasHoje = S.rodadas.filter(r => r.data === hoje()).reduce((n, r) => n + r.duplas.length, 0);
+  const lider = ranking(rodSafra, 'jogadores')[0];
+  return `<section id="inicio"><div class="wrap">
+    <span class="pill"><i></i>Usina Coruripe · Safra em aberto</span>
+    <h1>A usina joga.<em>A tabela decide.</em></h1>
+    <p class="hero-p">Vitória vale <b>3 pontos</b>, derrota vale <b>0</b>. Cada jogador tem sua ficha: lance o seu resultado, suba no G4 e fuja do Z4 — do dia até a safra.</p>
+    <div class="stats">
+      <div class="card stat"><div class="t"><span class="mono">Duplas hoje</span>${ic('layers')}</div><div class="v">${duplasHoje}</div></div>
+      <div class="card stat"><div class="t"><span class="mono">Jogadores na safra</span>${ic('users')}</div><div class="v">${Object.keys(S.pessoas).length}</div></div>
+      <div class="card stat"><div class="t"><span class="mono">Rodadas lançadas</span>${ic('cal')}</div><div class="v">${rodSafra.length}</div></div>
+      <div class="card stat gold" ${lider && lider.pts ? `data-ficha="${esc(lider.key)}" style="cursor:pointer"` : ''}><div class="t"><span class="mono">Líder da safra</span>${ic('crown')}</div><div class="v">${lider && lider.pts ? esc(lider.nome) : '—'}</div></div>
+    </div>
+  </div></section>`;
+}
+
+function secCampeoes(){
+  const h = hoje();
+  const item = (titulo, icone, rods, vazio, gold) => {
+    const top = ranking(rods, 'jogadores')[0];
+    const tem = top && top.pts > 0;
+    return `<button class="card champ ${gold ? 'gold' : ''}" ${tem ? `data-ficha="${esc(top.key)}"` : ''}>
+      <div class="t"><span class="mono">${titulo}</span>${ic(icone)}</div>
+      <div class="n ${tem ? '' : 'vazio'}">${tem ? esc(top.nome) : '—'}</div>
+      <div class="mono">${tem ? `${top.pts} pts · ${top.v} vitória${top.v === 1 ? '' : 's'}` : vazio}</div>
+    </button>`;
+  };
+  return `<section id="campeoes"><div class="wrap">
+    <p class="eyebrow">Destaques</p>
+    <h2 class="h2">Campeões de agora</h2>
+    <p class="lead" style="margin-bottom:10px">Atualizado a cada rodada lançada. Clique para abrir a ficha.</p>
+    <p class="mono" style="margin:0 0 26px">Semana · Mês · Safra</p>
+    <div class="champs">
+      ${item('Campeão da semana', 'cal', S.rodadas.filter(r => noPeriodo(r, 'semana', h)), 'Sem jogos nesta semana')}
+      ${item('Campeão do mês', 'medal', S.rodadas.filter(r => noPeriodo(r, 'mes', h)), 'Sem jogos neste mês')}
+      ${item('Campeão da safra', 'trophy', S.rodadas.filter(r => r.safra === safraAtual()), 'Nenhuma rodada na safra', true)}
+    </div>
+  </div></section>`;
+}
+
+function secRanking(){
+  const titulos = { dia: 'Ranking do dia', semana: 'Ranking da semana', mes: 'Ranking do mês', safra: 'Ranking da safra' };
+  const perNome = { dia: 'do dia', semana: 'da semana', mes: 'do mês', safra: 'da safra' };
+  const rods = S.rodadas.filter(r => noPeriodo(r, U.per, U.ref, U.safra));
+  let rows = ranking(rods, U.modo);
+  const total = rows.length;
+  const posDe = new Map(rows.map((r, i) => [r.key, i]));
+  if (U.pessoa) rows = rows.filter(r => r.ids.includes(U.pessoa));
+  let label;
+  if (U.per === 'dia') label = diaLabel(U.ref);
+  else if (U.per === 'semana'){ const [a, b] = semana(U.ref); const A = parse(a), B = parse(b); label = `${A.getDate()} ${MES[A.getMonth()]} – ${B.getDate()} ${MES[B.getMonth()]}`; }
+  else if (U.per === 'mes'){ const d = parse(U.ref); label = `${MESF[d.getMonth()]} ${d.getFullYear()}`; }
+  else label = `Safra ${U.safra}`;
+  const safras = [...new Set([safraAtual(), U.safra, ...S.rodadas.map(r => r.safra)])].sort((a, b) => b - a);
+  const top = rows[0];
+  const temTop = top && top.pts > 0;
+  const linhas = rows.map(r => {
+    const i = posDe.get(r.key);
+    const cls = i === 0 && r.pts > 0 ? 'c' : (total >= 8 && i >= total - 4) ? 'z' : i < 4 ? 'g' : '';
+    const click = U.modo === 'jogadores' ? `class="click" data-ficha="${esc(r.key)}"` : '';
+    return `<tr ${click}><td><span class="pos ${cls}"><i></i>${i + 1}</span></td><td class="nmc">${esc(r.nome)}</td><td class="n">${r.j}</td><td class="n">${r.v}</td><td class="n">${r.d}</td><td class="n">${Math.round(aprov(r))}%</td><td class="n pts">${r.pts}</td></tr>`;
+  }).join('');
+  return `<section id="ranking"><div class="wrap">
+    <p class="eyebrow">Classificação</p>
+    <h2 class="h2">${titulos[U.per]}</h2>
+    <p class="lead">Vitória vale 3, derrota 0. Os pontos da dupla valem para os dois jogadores.</p>
+    <div class="seg">
+      <button data-modo="jogadores" class="${U.modo === 'jogadores' ? 'on' : ''}">${ic('users')}Jogadores</button>
+      <button data-modo="duplas" class="${U.modo === 'duplas' ? 'on' : ''}">${ic('layers')}Duplas</button>
+    </div>
+    <div class="chips">${[['dia','DIA'],['semana','SEMANA'],['mes','MÊS'],['safra','SAFRA']].map(([k, t]) => `<button class="chip ${U.per === k ? 'on' : ''}" data-per="${k}">${t}</button>`).join('')}</div>
+    <div class="datenav">
+      <button class="sq" data-nav="-1" aria-label="Anterior">${ic('left')}</button>
+      <div class="dlabel">${label}</div>
+      <button class="sq" data-nav="1" aria-label="Próximo">${ic('right')}</button>
+      <span class="muted" style="color:var(--muted);font-size:17px">${rods.length} rodada${rods.length === 1 ? '' : 's'} lançada${rods.length === 1 ? '' : 's'}</span>
+    </div>
+    <div class="flabel">${ic('cal')}<span class="mono">Safra</span></div>
+    <select class="sel" id="fSafra">${safras.map(s => `<option value="${s}" ${s === U.safra ? 'selected' : ''}>Safra ${s} · 01/04/${s - 1} a 31/03/${s}</option>`).join('')}</select>
+    <div class="flabel">${ic('user')}<span class="mono">Pessoa</span></div>
+    <select class="sel" id="fPessoa"><option value="">Todas as pessoas</option>${pessoasOrd().map(p => `<option value="${esc(p.id)}" ${p.id === U.pessoa ? 'selected' : ''}>${esc(p.nome)}</option>`).join('')}</select>
+    <div class="card gold" style="margin-bottom:18px">
+      <div class="camp">
+        <div style="min-width:0">
+          <div class="mono">${ic('crown')}Campeão ${perNome[U.per]} · ${U.modo === 'jogadores' ? 'Jogador' : 'Dupla'}</div>
+          <div class="nm">${temTop ? esc(top.nome) : '—'}</div>
+        </div>
+        <div class="pts">${temTop ? top.pts : 0}<span class="mono">Pontos</span></div>
+      </div>
+      <div style="color:var(--muted);font-size:18px">${temTop ? `${top.v} vitória${top.v === 1 ? '' : 's'} e ${top.d} derrota${top.d === 1 ? '' : 's'} neste período.` : 'Nenhum jogo lançado neste período.'}</div>
+    </div>
+    <div class="card tbl">
+      <table><thead><tr><th>#</th><th>${U.modo === 'jogadores' ? 'JOGADOR' : 'DUPLA'}</th><th class="n">J</th><th class="n">V</th><th class="n">D</th><th class="n">%</th><th class="n">PTS</th></tr></thead>
+      <tbody>${linhas}</tbody></table>
+      ${rows.length ? '' : `<div class="empty">${ic('trophy')}<h3>Nenhum resultado neste período.</h3><p>Cadastre as pessoas e lance a primeira rodada da safra.</p>
+        <button class="btn-y" style="font-size:18px;padding:14px 26px" ${Object.keys(S.pessoas).length ? 'data-ir="duplas">Lançar rodada' : 'data-nova-pessoa>Cadastrar pessoa'}</button></div>`}
+      <div class="legend"><span><i style="background:var(--yellow2)"></i>CAMPEÃO</span><span><i style="background:var(--green)"></i>G4 — BRIGA PELO TÍTULO</span><span><i style="background:var(--red)"></i>Z4 — REBAIXADOS</span></div>
+    </div>
+    <p class="note">${total} ${U.modo === 'jogadores' ? 'jogadores' : 'duplas'} na disputa. Com 8 ou mais, os 4 últimos entram na zona de rebaixamento — igual à tabela do Brasileirão.</p>
+  </div></section>`;
+}
+
+function secGrafico(){
+  const ind = U.graf === 'indice', val = ind ? indice : o => o.v;
+  const rods = S.rodadas.filter(r => U.gPer === 'mes' ? noPeriodo(r, 'mes', hoje()) : r.safra === safraAtual());
+  const todos = ranking(rods, 'jogadores');
+  const rows = todos.filter(o => o.j >= U.gMin).sort((a, b) => val(b) - val(a) || b.v - a.v || a.d - b.d || a.nome.localeCompare(b.nome, 'pt-BR'));
+  const fora = todos.filter(o => o.j < U.gMin).sort((a, b) => b.j - a.j);
+  const max = rows.length ? Math.max(1, val(rows[0])) : 1;
+  const larg = x => `width:${(x / max * 100).toFixed(2)}%`;
+  return `<section id="grafico"><div class="wrap">
+    <p class="eyebrow">Gráfico</p>
+    <h2 class="h2">${ind ? 'Aproveitamento + vitórias' : 'Vitórias'}</h2>
+    <p class="lead">${ind ? 'Aproveitamento (vitórias ÷ jogos × 100) somado ao número de vitórias.' : 'Quantos jogos cada um ganhou.'}</p>
+    <div class="chips">
+      <button class="chip ${ind ? 'on' : ''}" data-graf="indice" style="letter-spacing:.06em">APROV. + VITÓRIAS</button>
+      <button class="chip ${ind ? '' : 'on'}" data-graf="vitorias" style="letter-spacing:.06em">VITÓRIAS</button>
+    </div>
+    <div class="gf">
+      <div><div class="flabel"><span class="mono">Período</span></div>
+        <select class="sel" id="gPer"><option value="safra" ${U.gPer === 'safra' ? 'selected' : ''}>Safra ${safraAtual()}</option><option value="mes" ${U.gPer === 'mes' ? 'selected' : ''}>Este mês</option></select></div>
+      <div><div class="flabel"><span class="mono">Mínimo de jogos</span></div>
+        <select class="sel" id="gMin">${[1, 5, 10, 15, 20, 30].map(n => `<option value="${n}" ${n === U.gMin ? 'selected' : ''}>${n === 1 ? 'Todos os jogadores' : `${n} jogos ou mais`}</option>`).join('')}</select></div>
+    </div>
+    <div class="card">
+      ${ind && rows.length ? '<div class="gleg"><span><i style="background:var(--g1)"></i>Aproveitamento</span><span><i style="background:var(--g2)"></i>Nº de vitórias</span></div>' : ''}
+      ${rows.map((o, i) => `<button class="gl" data-ficha="${esc(o.key)}" title="${esc(o.nome)}: ${o.v}V ${o.d}D em ${o.j} jogos · ${n1(aprov(o))}% de aproveitamento">
+        <span class="gp">${i + 1}</span><span class="gn">${esc(o.nome)}<small>${ind ? `${n1(aprov(o))}% + ${o.v}V` : `${o.j} jogos · ${n1(aprov(o))}%`}</small></span>
+        <span class="gv">${ind ? n1(val(o)) : o.v}</span>
+        <span class="gb">${ind ? `<i style="${larg(aprov(o))};background:var(--g1)"></i>` : ''}<i style="${larg(o.v)};background:var(--g2)"></i></span></button>`).join('')
+        || `<p style="color:var(--muted);margin:0">Ninguém chegou a ${U.gMin} jogo${U.gMin === 1 ? '' : 's'} neste período.</p>`}
+    </div>
+    ${fora.length ? `<p class="note"><b>Fora por ter menos de ${U.gMin} jogos:</b> ${fora.map(o => `${esc(o.nome)} (${o.j})`).join(', ')}.</p>` : ''}
+  </div></section>`;
+}
+
+function duplaPronta(x){ return x.a && x.b && x.a !== x.b && ((+x.v || 0) + (+x.d || 0)) > 0; }
+function secLancar(){
+  const f = U.form, ps = pessoasOrd(), s = safraDe(f.data);
+  const usados = (idx) => new Set(f.duplas.flatMap((x, i) => i === idx ? [] : [x.a, x.b]).filter(Boolean));
+  const opts = (sel, ph, idx, outro) => `<option value="">${ph}</option>` + ps.map(p => {
+    const dis = (usados(idx).has(p.id) || p.id === outro) && p.id !== sel;
+    return `<option value="${esc(p.id)}" ${p.id === sel ? 'selected' : ''} ${dis ? 'disabled' : ''}>${esc(p.nome)}</option>`;
+  }).join('');
+  const cards = f.duplas.map((x, i) => `
+    <div class="dupla-c" data-i="${i}">
+      <div class="dupla-h"><div><span class="mono">Dupla ${i + 1}</span>${x.a && x.b ? `<span class="nomes">${esc(duplaNome(x.a, x.b))}</span>` : ''}</div>
+        ${f.duplas.length > 1 ? `<button class="xbtn" data-rm="${i}" aria-label="Remover dupla">${ic('x')}</button>` : ''}</div>
+      <select class="sel" data-f="a">${opts(x.a, 'Jogador 1', i, x.b)}</select>
+      <select class="sel" data-f="b">${opts(x.b, 'Jogador 2', i, x.a)}</select>
+      <div class="vd">
+        <label><span class="mono">Vitórias</span><input class="inp" data-f="v" type="number" inputmode="numeric" min="0" value="${+x.v || 0}"></label>
+        <label><span class="mono">Derrotas</span><input class="inp" data-f="d" type="number" inputmode="numeric" min="0" value="${+x.d || 0}"></label>
+        <div class="ptsbox"><span class="mono">PTS</span><b data-pts>${3 * (+x.v || 0)}</b></div>
+      </div>
+    </div>`).join('');
+  return `<section id="duplas"><div class="wrap"><div class="card" style="padding:26px 22px">
+    <div class="lanc-top"><h2 class="h2" style="font-size:42px">Duplas do dia</h2><span class="badge">3 PTS / VITÓRIA</span></div>
+    <p class="lead">Escolha o dia, coloque as duplas do jeito que rolou e quantas vitórias e derrotas cada uma terminou.</p>
+    <div class="flabel">${ic('cal')}<span class="mono">Dia da rodada</span></div>
+    <input class="inp" type="date" id="fData" value="${f.data}" max="${hoje()}">
+    <p class="mono" style="margin:14px 0 22px">Safra ${s} · Encerra 31/03/${s}</p>
+    ${ps.length < 2 ? `<div class="dash" style="margin-bottom:4px"><p style="color:var(--muted);font-size:18px;margin:0 0 18px">Cadastre as pessoas da pelada para montar as duplas e lançar os resultados.</p><button class="btn-o" data-nova-pessoa>${ic('userPlus')}Cadastrar pessoa</button></div>` : ''}
+    <div id="dcards">${cards}</div>
+    <button class="add-d" id="addD">${ic('plus')}Adicionar dupla</button>
+    <button class="btn-o" data-nova-pessoa style="margin-top:18px">${ic('userPlus')}Nova pessoa</button>
+    <button class="btn-y btn-big" id="salvarR" style="margin-top:18px">${ic('check', 'width:24px;height:24px')}Salvar rodada</button>
+    <p class="mono resumo" id="resumo">${resumoTxt()}</p>
+  </div></div></section>`;
+}
+function resumoTxt(){
+  const prontas = U.form.duplas.filter(duplaPronta);
+  const pts = prontas.reduce((n, x) => n + 3 * (+x.v || 0), 0);
+  return `${prontas.length} dupla${prontas.length === 1 ? '' : 's'} pronta${prontas.length === 1 ? '' : 's'} · ${pts} pts somados na tabela`;
+}
+
+const diasComJogo = () => [...new Set(S.rodadas.map(r => r.data))].sort((a, b) => b.localeCompare(a));
+const diaAberto = dias => U.rodDia === 'todos' || dias.includes(U.rodDia) ? U.rodDia : dias[0];
+const doDia = d => S.rodadas.filter(r => r.data === d).sort((a, b) => b.criadoEm - a.criadoEm);
+const nRod = n => `${n} rodada${n === 1 ? '' : 's'}`;
+function secRodadas(){
+  const dias = diasComJogo(), dia = diaAberto(dias), i = dias.indexOf(dia);
+  const meses = [...new Set(dias.map(d => d.slice(0, 7)))];
+  const bloco = d => { const rs = doDia(d); return `<div class="rod-dia"><span>${diaLongo(d)}</span><span class="mono">${nRod(rs.length)}</span></div>` +
+    rs.map(r => r.duplas.map((x, k) => `<div class="rod-i"><span>${esc(duplaNome(x.a, x.b))}</span><span class="r">${x.v}V · ${x.d}D · <b>+${3 * x.v}</b></span>${k ? '<span style="width:25px"></span>' : `<button class="xbtn" data-delr="${esc(r.id)}" aria-label="Apagar rodada">${ic('trash')}</button>`}</div>`).join('')).join(''); };
+  return `<section id="rodadas" style="border-top:0;padding-top:0"><div class="wrap"><div class="card" style="padding:26px 22px">
+    <div class="flabel" style="gap:14px">${ic('cal', 'color:var(--brown);width:26px;height:26px')}<h2 class="h2" style="font-size:38px;margin:0">Rodadas lançadas</h2></div>
+    <p class="lead" style="margin-bottom:18px">${dias.length ? `${nRod(S.rodadas.length)} em ${dias.length} dia${dias.length === 1 ? '' : 's'}. Escolha o dia ou veja todos.` : 'Nenhuma rodada no histórico.'}</p>
+    ${dias.length ? `<div class="rod-nav">
+        <button class="sq" data-rodia="${dia === 'todos' ? '' : dias[i + 1] || ''}" ${dia === 'todos' || !dias[i + 1] ? 'disabled' : ''} aria-label="Dia anterior">${ic('left')}</button>
+        <select class="sel" id="fRodDia" aria-label="Dia das rodadas"><option value="todos" ${dia === 'todos' ? 'selected' : ''}>Todos os dias</option>${meses.map(m => `<optgroup label="${MESF[+m.slice(5) - 1]} ${m.slice(0, 4)}">${dias.filter(d => d.startsWith(m)).map(d => `<option value="${d}" ${d === dia ? 'selected' : ''}>${diaLabel(d)} (${doDia(d).length})</option>`).join('')}</optgroup>`).join('')}</select>
+        <button class="sq" data-rodia="${i > 0 ? dias[i - 1] : ''}" ${i > 0 ? '' : 'disabled'} aria-label="Próximo dia">${ic('right')}</button>
+      </div>
+      <div class="rod-box" id="rodBox" data-dia="${dia}">${(dia === 'todos' ? dias : [dia]).map(bloco).join('')}</div>
+      ${dia === 'todos' ? '' : `<button class="btn-o" id="zap" style="width:100%;margin-top:14px">Compartilhar resumo do dia</button>`}`
+      : '<div class="dash" style="color:var(--muted);font-size:18px">As rodadas salvas aparecem aqui — com data, duplas e pontos.</div>'}
+  </div></div></section>`;
+}
+async function compartilharDia(){
+  const d = diaAberto(diasComJogo()); if (!d || d === 'todos') return;
+  const rk = ranking(doDia(d), 'jogadores');
+  const txt = `*Truco da Usina · ${diaLongo(d)}*\n${nRod(doDia(d).length)}\n\n` + rk.map((o, i) => `${i + 1}. ${o.nome}: ${o.pts} pts (${o.v}V ${o.d}D)`).join('\n');
+  try {
+    if (navigator.share) return await navigator.share({ text: txt });
+    await navigator.clipboard.writeText(txt); toast('<span class="tt">Resumo copiado</span>Agora é só colar no grupo.');
+  } catch (e) { if (e.name !== 'AbortError') toast('Não consegui compartilhar neste aparelho.'); }
+}
+
+function secJogadores(){
+  const ps = pessoasOrd();
+  const st = new Map(ranking(S.rodadas.filter(r => r.safra === safraAtual()), 'jogadores').map(r => [r.key, r]));
+  return `<section id="jogadores"><div class="wrap">
+    <p class="eyebrow">Jogadores</p>
+    <h2 class="h2">Ficha de cada um</h2>
+    <p class="lead">Clique no nome para ver pontos, parceiros e lançar o seu resultado.</p>
+    <div class="jog-top"><span class="mono">${ps.length} jogadores na safra</span><button class="btn-o" data-nova-pessoa>${ic('userPlus')}Cadastrar pessoa</button></div>
+    ${ps.length ? `<div class="pgrid">${ps.map(p => { const r = st.get(p.id); return `<button class="card pcard" data-ficha="${esc(p.id)}"><b>${esc(p.nome)}</b><span class="mono">${r ? r.pts : 0} pts · ${r ? r.j : 0} jogos</span></button>`; }).join('')}</div>`
+      : `<div class="dash empty">${ic('users')}<h3>Nenhuma pessoa cadastrada ainda.</h3><p>Cadastre a turma da usina para começar a lançar as duplas.</p><button class="btn-y" style="font-size:18px;padding:14px 26px" data-nova-pessoa>${ic('userPlus')}Cadastrar primeira pessoa</button></div>`}
+  </div></section>`;
+}
+
+function secRegras(){
+  const r = (n, i, t, p) => `<div class="card regra"><div class="ic">${ic(i)}</div><span class="num">${n}</span><h3>${t}</h3><p>${p}</p></div>`;
+  return `<section id="regras"><div class="wrap">
+    <p class="eyebrow">Como pontua</p>
+    <h2 class="h2">Regra do campeonato</h2>
+    <p class="lead">Pontos corridos, igual futebol de verdade.</p>
+    ${r('01', 'up', 'Vitória vale 3', 'Cada jogo ganho soma 3 pontos para a dupla — e para os dois jogadores dela.')}
+    ${r('02', 'down', 'Derrota vale 0', 'Não tem empate na usina: perdeu, não pontua. É só lançar V e D de cada dupla.')}
+    ${r('03', 'trophy', 'G4 sobe, Z4 cai', 'Os 4 primeiros brigam pelo título do dia, da semana, do mês e da safra. Os 4 últimos caem.')}
+  </div></section>
+  <footer><div class="wrap"><div class="ft">${ic('card', 'color:var(--muted)')}<b>Truco da Usina · Coruripe</b></div>
+    <p class="mono" style="margin:10px 0 0;font-size:11px">Safra em aberto · Vitória 3 · Derrota 0</p></div></footer>`;
+}
+
+/* ================= render ================= */
+function render(){
+  const y = window.scrollY, bx = $('#rodBox'), by = bx && [bx.dataset.dia, bx.scrollTop];
+  $('#app').innerHTML = secInicio() + secCampeoes() + secRanking() + secGrafico() + secLancar() + secRodadas() + secJogadores() + secRegras();
+  const nb = $('#rodBox'); if (nb && by && nb.dataset.dia === by[0]) nb.scrollTop = by[1];
+  window.scrollTo(0, y);
+}
+const irPara = id => { const el = document.getElementById(id); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+
+/* ================= toast / modal ================= */
+let tT;
+function toast(html, ms = 4500){ const t = $('#toast'); t.innerHTML = html; t.classList.add('show'); clearTimeout(tT); tT = setTimeout(() => t.classList.remove('show'), ms); }
+function abrir(html, montar){ $('#sheet').innerHTML = html; $('#modal').hidden = false; if (montar) montar($('#sheet')); }
+function fechar(){ $('#modal').hidden = true; $('#sheet').innerHTML = ''; if (renderPend){ renderPend = false; render(); } }
+$('#modal').addEventListener('click', e => { if (e.target.id === 'modal') fechar(); });
+function confirmar(titulo, texto, ok, fn){
+  abrir(`<h2>${esc(titulo)}</h2><p style="color:var(--muted);margin:8px 0 0">${esc(texto)}</p><div class="row"><button class="btn-o" id="mN">Cancelar</button><button class="btn-y" id="mS" style="background:var(--red);color:#fff">${esc(ok)}</button></div>`, s => {
+    s.querySelector('#mN').onclick = fechar;
+    s.querySelector('#mS').onclick = () => { fechar(); fn(); };
+  });
+}
+
+function novaPessoa(depois){
+  abrir(`<h2>Cadastrar pessoa</h2><p style="color:var(--muted);margin:6px 0 0">Nome de quem joga na usina.</p>
+    <form id="fp"><label class="lbl">Nome</label><input class="txt" name="nome" maxlength="40" required autocomplete="off" placeholder="Ex.: Pablo">
+    <div class="row"><button type="button" class="btn-o" id="mN">Cancelar</button><button class="btn-y" id="mOk">${ic('check')}Cadastrar</button></div></form>`, s => {
+    const inp = s.querySelector('input'); inp.focus();
+    s.querySelector('#mN').onclick = fechar;
+    s.querySelector('#fp').onsubmit = async e => {
+      e.preventDefault();
+      const n = inp.value.trim().replace(/\s+/g, ' ');
+      if (!n) return;
+      if (Object.values(S.pessoas).some(p => p.nome.toLowerCase() === n.toLowerCase())){ toast('Já existe alguém com esse nome.'); return; }
+      const p = { id: novoId(), nome: n, criadoEm: Date.now() };
+      const bt = s.querySelector('#mOk'); bt.disabled = true;
+      try { await gravar('truco_pessoas', rowPessoa(p)); } catch (err) { bt.disabled = false; return falhou('cadastrar'); }
+      S.pessoas[p.id] = p; salvarLocal(); setStatus('ok'); fechar(); render();
+      toast(`<span class="tt">${esc(n)}</span>cadastrado e salvo no banco.`);
+      if (depois) depois(p.id);
+    };
+  });
+}
+
+function abrirFicha(id){
+  const p = S.pessoas[id]; if (!p) return;
+  const sa = safraAtual();
+  const rodsSafra = S.rodadas.filter(r => r.safra === sa);
+  const rk = ranking(rodsSafra, 'jogadores');
+  const pos = rk.findIndex(r => r.key === id);
+  const me = rk[pos] || { j: 0, v: 0, d: 0, pts: 0 };
+  const parc = {};
+  const ultimas = [];
+  for (const r of [...S.rodadas].sort((a, b) => b.data.localeCompare(a.data))) for (const x of r.duplas){
+    if (x.a !== id && x.b !== id) continue;
+    const o = x.a === id ? x.b : x.a;
+    const q = parc[o] || (parc[o] = { j: 0, v: 0 }); q.j += (+x.v) + (+x.d); q.v += +x.v;
+    if (ultimas.length < 5) ultimas.push({ data: r.data, o, v: x.v, d: x.d });
+  }
+  const parcs = Object.entries(parc).sort((a, b) => b[1].v - a[1].v || b[1].j - a[1].j);
+  abrir(`
+    <p class="eyebrow" style="margin-bottom:8px">Ficha do jogador</p>
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px">
+      <h2 id="fNome">${esc(p.nome)}</h2>
+      <button class="btn-o" id="bEd" style="padding:9px 14px">${ic('pencil', 'width:16px;height:16px')}Editar nome</button>
+    </div>
+    <form id="fEd" hidden><label class="lbl">Novo nome</label><input class="txt" name="nome" maxlength="40" value="${esc(p.nome)}" required>
+      <div class="row"><button type="button" class="btn-o" id="eN">Cancelar</button><button class="btn-y" id="eOk">${ic('check')}Salvar nome</button></div></form>
+    <p class="mono" style="margin:4px 0 0">Safra ${sa}${pos >= 0 ? ` · ${pos + 1}º lugar` : ''}</p>
+    <div class="fstats"><div><b>${me.j}</b><span class="mono">J</span></div><div><b>${me.v}</b><span class="mono">V</span></div><div><b>${me.d}</b><span class="mono">D</span></div><div class="p"><b>${me.pts}</b><span class="mono">PTS</span></div></div>
+    <span class="lbl">Parceiros</span>
+    ${parcs.length ? `<ul class="flist">${parcs.map(([o, q]) => `<li><span>${esc(nome(o))}</span><span>${q.v}V em ${q.j} jogos</span></li>`).join('')}</ul>` : '<p style="color:var(--muted);margin:6px 0">Ainda não jogou com ninguém.</p>'}
+    <span class="lbl">Últimos resultados</span>
+    ${ultimas.length ? `<ul class="flist">${ultimas.map(u => `<li><span>${diaLabel(u.data)} · com ${esc(nome(u.o))}</span><span>${u.v}V · ${u.d}D</span></li>`).join('')}</ul>` : '<p style="color:var(--muted);margin:6px 0">Nenhum resultado lançado.</p>'}
+    <button class="btn-y btn-big" id="bLanc" style="margin-top:22px">${ic('plus')}Lançar meu resultado</button>
+    <button class="danger" id="bDel">Apagar pessoa</button>`, s => {
+    const fEd = s.querySelector('#fEd');
+    s.querySelector('#bEd').onclick = () => { fEd.hidden = false; s.querySelector('#bEd').hidden = true; fEd.querySelector('input').focus(); };
+    s.querySelector('#eN').onclick = () => { fEd.hidden = true; s.querySelector('#bEd').hidden = false; };
+    fEd.onsubmit = async e => {
+      e.preventDefault();
+      const n = fEd.querySelector('input').value.trim().replace(/\s+/g, ' ');
+      if (!n) return;
+      if (Object.values(S.pessoas).some(q => q.id !== id && q.nome.toLowerCase() === n.toLowerCase())){ toast('Já existe alguém com esse nome.'); return; }
+      const bt = s.querySelector('#eOk'); bt.disabled = true;
+      try { await gravar('truco_pessoas', rowPessoa({ ...p, nome: n })); } catch (err) { bt.disabled = false; return falhou('salvar o nome'); }
+      bt.disabled = false;
+      const antigo = p.nome; p.nome = n; salvarLocal(); setStatus('ok'); render();
+      s.querySelector('#fNome').textContent = n; fEd.hidden = true; s.querySelector('#bEd').hidden = false;
+      toast(`<span class="tt">Nome atualizado</span>${esc(antigo)} agora é <b style="color:var(--yellow)">${esc(n)}</b> em todo o app.`);
+    };
+    s.querySelector('#bLanc').onclick = () => {
+      fechar();
+      const f = U.form;
+      if (!f.duplas.some(x => x.a === id || x.b === id)){
+        const livre = f.duplas.find(x => !x.a && !x.b);
+        if (livre) livre.a = id; else f.duplas.push({ a: id, b: '', v: 0, d: 0 });
+      }
+      render(); irPara('duplas');
+    };
+    s.querySelector('#bDel').onclick = () => {
+      const jogos = S.rodadas.some(r => r.duplas.some(x => x.a === id || x.b === id));
+      confirmar(`Apagar ${p.nome}?`, jogos ? 'Os resultados já lançados continuam na tabela, mas o nome aparece como "Pessoa removida".' : 'Essa pessoa ainda não tem resultados lançados.', 'Apagar', async () => {
+        try { await apagar('truco_pessoas', id); } catch (err) { return falhou('apagar'); }
+        delete S.pessoas[id];
+        U.form.duplas.forEach(x => { if (x.a === id) x.a = ''; if (x.b === id) x.b = ''; });
+        if (U.pessoa === id) U.pessoa = '';
+        salvarLocal(); render();
+      });
+    };
+  });
+}
+
+/* ================= ações ================= */
+function moverRef(dir){
+  if (U.per === 'safra'){ U.safra += dir; return; }
+  const d = parse(U.ref);
+  if (U.per === 'dia') d.setDate(d.getDate() + dir);
+  else if (U.per === 'semana') d.setDate(d.getDate() + 7 * dir);
+  else { d.setDate(1); d.setMonth(d.getMonth() + dir); }
+  U.ref = iso(d);
+}
+let salvandoRodada = false;
+async function salvarRodada(){
+  if (salvandoRodada) return;
+  const f = U.form;
+  const prontas = f.duplas.filter(duplaPronta);
+  if (!prontas.length){ toast('Monte pelo menos uma dupla com os dois jogadores e as vitórias ou derrotas.'); return; }
+  const meio = f.duplas.filter(x => !duplaPronta(x) && (x.a || x.b || +x.v || +x.d));
+  if (meio.length){ toast(`A Dupla ${f.duplas.indexOf(meio[0]) + 1} está incompleta: escolha os 2 jogadores e lance V ou D.`); return; }
+  const r = { id: novoId(), data: f.data, safra: safraDe(f.data), criadoEm: Date.now(), duplas: prontas.map(x => ({ a: x.a, b: x.b, v: +x.v || 0, d: +x.d || 0 })) };
+  salvandoRodada = true;
+  const bt = $('#salvarR'); if (bt) bt.disabled = true;
+  try { await gravar('truco_rodadas', rowRodada(r)); }
+  catch (err) { salvandoRodada = false; if (bt) bt.disabled = false; return falhou('salvar a rodada'); }
+  salvandoRodada = false;
+  S.rodadas.push(r); salvarLocal(); setStatus('ok');
+  U.form = { data: f.data, duplas: [{ a: '', b: '', v: 0, d: 0 }] };
+  U.per = 'dia'; U.ref = r.data; U.rodDia = r.data; U.safra = r.safra;
+  render();
+  toast(`<span class="tt">Rodada salva · ${diaLabel(r.data)}</span><ul>${r.duplas.map(x => `<li><span>${esc(duplaNome(x.a, x.b))}</span><span>${x.v}V ${x.d}D · <b>+${3 * x.v}</b></span></li>`).join('')}</ul>`, 6000);
+}
+
+document.addEventListener('click', e => {
+  const t = e.target.closest('button,[data-ficha]'); if (!t || t.closest('#sheet')) return;
+  if (t.id === 'hLancar') return irPara('duplas');
+  if (t.id === 'tema') return trocarTema();
+  if (t.dataset.ficha !== undefined) return abrirFicha(t.dataset.ficha);
+  if (t.dataset.modo){ U.modo = t.dataset.modo; return render(); }
+  if (t.dataset.per){ U.per = t.dataset.per; if (U.per !== 'safra') U.ref = U.ref || hoje(); return render(); }
+  if (t.dataset.nav){ moverRef(+t.dataset.nav); return render(); }
+  if (t.dataset.graf){ U.graf = t.dataset.graf; return render(); }
+  if (t.dataset.rodia){ U.rodDia = t.dataset.rodia; return render(); }
+  if (t.id === 'zap') return compartilharDia();
+  if (t.dataset.ir) return irPara(t.dataset.ir);
+  if (t.hasAttribute('data-nova-pessoa')) return novaPessoa();
+  if (t.dataset.rm !== undefined){ U.form.duplas.splice(+t.dataset.rm, 1); return render(); }
+  if (t.id === 'addD'){ U.form.duplas.push({ a: '', b: '', v: 0, d: 0 }); render(); const cs = document.querySelectorAll('.dupla-c'); cs[cs.length - 1].scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
+  if (t.id === 'salvarR') return salvarRodada();
+  if (t.dataset.delr){
+    const r = S.rodadas.find(x => x.id === t.dataset.delr); if (!r) return;
+    confirmar('Apagar rodada?', `${diaLongo(r.data)} · ${r.duplas.length} dupla${r.duplas.length === 1 ? '' : 's'}. Os pontos saem da tabela.`, 'Apagar', async () => {
+      try { await apagar('truco_rodadas', r.id); } catch (err) { return falhou('apagar a rodada'); }
+      S.rodadas = S.rodadas.filter(x => x.id !== r.id); salvarLocal(); render();
+    });
+  }
+});
+document.addEventListener('change', e => {
+  const t = e.target;
+  if (t.id === 'fSafra'){ U.safra = +t.value; U.per = 'safra'; return render(); }
+  if (t.id === 'gPer'){ U.gPer = t.value; return render(); }
+  if (t.id === 'gMin'){ U.gMin = +t.value; return render(); }
+  if (t.id === 'fRodDia'){ U.rodDia = t.value; return render(); }
+  if (t.id === 'fPessoa'){ U.pessoa = t.value; return render(); }
+  if (t.id === 'fData'){ if (t.value) U.form.data = t.value; return render(); }
+  const c = t.closest('.dupla-c');
+  if (c && t.tagName === 'SELECT'){ U.form.duplas[+c.dataset.i][t.dataset.f] = t.value; render(); }
+});
+document.addEventListener('input', e => {
+  const t = e.target, c = t.closest('.dupla-c');
+  if (!c || t.tagName !== 'INPUT') return;
+  const x = U.form.duplas[+c.dataset.i];
+  x[t.dataset.f] = Math.max(0, parseInt(t.value, 10) || 0);
+  c.querySelector('[data-pts]').textContent = 3 * x.v;
+  $('#resumo').textContent = resumoTxt();
+});
+document.addEventListener('focusin', e => { if (e.target.matches('.inp[type=number]')) e.target.select(); });
+
+/* ================= tema ================= */
+function aplicarTema(dark){ document.documentElement.classList.toggle('dark', dark); $('#tema').innerHTML = ic(dark ? 'sun' : 'moon'); }
+function trocarTema(){ const d = !document.documentElement.classList.contains('dark'); aplicarTema(d); try { localStorage.setItem('truco-tema', d ? 'dark' : 'light'); } catch (e) {} }
+let temaSalvo = null; try { temaSalvo = localStorage.getItem('truco-tema'); } catch (e) {}
+aplicarTema(temaSalvo === 'dark');
+
+render();
+if (sb){
+  carregar();
+  setInterval(() => { if (!document.hidden) carregar(); }, 20000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) carregar(); });
+  window.addEventListener('online', carregar);
+} else setStatus('off');
+if (location.hash) setTimeout(() => irPara(location.hash.slice(1)), 60);
+window.addEventListener('hashchange', () => irPara(location.hash.slice(1)));
+</script>
+</body>
+</html>
