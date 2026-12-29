@@ -8,6 +8,7 @@
 | `MAPA.md` | Este mapa |
 
 Banco: Supabase, tabelas `truco_pessoas` e `truco_rodadas`.
+Fotos: tabela `truco_fotos` (`id` = pessoa, `foto` = JPEG 320 x 320 em texto).
 Em `duplas` (coluna de `truco_rodadas`), `c` = os 2 adversários; só existe no que foi lançado em Confronto.
 Site: https://allvarooliveiraqueiroz-hash.github.io/truco-da-usina/ (GitHub Pages: push na branch padrão publica sozinho).
 Link antigo: https://truco-da-usina.netlify.app (Netlify, versão anterior, mesmo banco).
@@ -28,5 +29,6 @@ Origem do `index.html`: artifact "Truco da Usina · Coruripe (Netlify)".
 | Histórico por dia | `secRodadas()` |
 | Imagem do dia (pódio) | `imagemDoDia()` e `compartilharDia()` |
 | Jogadores / ficha | `secJogadores()` / `abrirFicha()` |
+| Fotos dos jogadores | `carregarFotos()`, `avatar()` e `recortarFoto()` |
 | Regras | `secRegras()` |
 | Conexão com o banco | `SUPA_URL`, `carregar()`, `gravar()`, `apagar()` |

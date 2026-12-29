@@ -180,13 +180,22 @@ html.dark .mv.s{color:#4fb883}html.dark .mv.c{color:#ef7d6f}
 /* confrontos */
 .vs{display:flex;align-items:center;gap:12px;margin:6px 0 14px}
 .vs::before,.vs::after{content:"";flex:1;height:1px;background:var(--line)}
-.placar{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:6px}
-.placar .mono{display:block;margin-bottom:10px;font-size:11.5px;letter-spacing:.12em}
 .lado{font:800 18px/1.1 "Barlow Condensed",sans-serif;text-transform:uppercase;color:var(--brown);margin:0 0 10px}
+.lado .res{display:inline-block;margin-left:8px;border-radius:999px;padding:4px 11px;font:600 13px Inter,sans-serif;text-transform:none;vertical-align:2px;border:1px solid}
+.res.v{color:var(--green)}.res.d{color:var(--red)}
+html.dark .res.v{color:#4fb883}html.dark .res.d{color:#ef7d6f}
+.dupla-c .sel[data-f=d],.dupla-c .sel[data-f=c]+.sel{margin-bottom:0}
 .dest{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px}
 .dest b{display:block;font:800 26px/1.05 "Barlow Condensed",sans-serif;text-transform:uppercase;margin:10px 0 4px;overflow-wrap:anywhere}
 .dest .card{padding:16px}
 #prev{display:block;width:100%;max-height:62vh;object-fit:contain;border-radius:14px;margin-top:14px}
+
+.av{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:50%;object-fit:cover;background:var(--soft);color:var(--brown);font:800 15px/1 "Barlow Condensed",sans-serif;text-transform:uppercase;flex:none;vertical-align:middle}
+.nmc .av{margin-right:9px}
+@media(max-width:480px){.cfoto th.n,.cfoto td.n{width:32px;padding-left:3px;padding-right:3px}.cfoto th{letter-spacing:.06em}.cfoto th:first-child,.cfoto td:first-child{padding-left:14px;width:42px;padding-right:4px}.cfoto .av{width:24px;height:24px;margin-right:6px}.cfoto .mv{margin-left:4px}}
+.av.g{width:64px;height:64px;font-size:32px}
+.pcard .av{width:48px;height:48px;font-size:24px;margin-bottom:10px}
+.corte{display:block;width:min(280px,100%);aspect-ratio:1;margin:18px auto 0;border-radius:50%;touch-action:none;cursor:grab;background:var(--line)}
 
 /* jogadores */
 .jog-top{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:22px}
@@ -341,6 +350,28 @@ function falhou(acao){
 }
 
 let assinatura = '';
+/* fotos: tabela separada (truco_fotos); a cada 20 s só confere a data e baixa as que mudaram */
+let F = {}, fotosVer = '';
+try { F = JSON.parse(localStorage.getItem('truco-fotos') || '{}') || {}; } catch (e) {}
+const FOTO_OK = /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/;
+const foto = id => F[id] && FOTO_OK.test(F[id].foto) ? F[id].foto : '';
+const guardarFotos = () => { try { localStorage.setItem('truco-fotos', JSON.stringify(F)); } catch (e) {} };
+const avatar = (id, cls = '') => foto(id) ? `<img class="av ${cls}" src="${foto(id)}" alt="">` : `<span class="av ${cls}" aria-hidden="true">${esc([...nome(id)][0])}</span>`;
+async function carregarFotos(){
+  try {
+    const l = await sb.from('truco_fotos').select('id,atualizado_em'); if (l.error) return;
+    const em = Object.fromEntries(l.data.map(x => [x.id, Number(x.atualizado_em)]));
+    const faltam = Object.keys(em).filter(id => !F[id] || F[id].em !== em[id]);
+    if (faltam.length){
+      const q = await sb.from('truco_fotos').select('*').in('id', faltam); if (q.error) return;
+      for (const x of q.data) F[x.id] = { foto: x.foto, em: Number(x.atualizado_em) };
+    }
+    for (const id of Object.keys(F)) if (!(id in em)) delete F[id];
+    if (faltam.length || JSON.stringify(em) !== fotosVer) guardarFotos();
+    fotosVer = JSON.stringify(em);
+  } catch (e) { /* sem foto o app segue normal */ }
+}
+
 let carregando = false, renderPend = false;
 async function carregar(){
   if (!sb || carregando) return;
@@ -367,8 +398,9 @@ async function carregar(){
     S.rodadas = r.data.map(deRodada);
     salvarLocal();
     setStatus('ok');
+    await carregarFotos();
     /* só redesenha se algo mudou, para não fechar listas abertas a cada 20 s */
-    const as = hoje() + JSON.stringify([p.data, r.data]);
+    const as = hoje() + JSON.stringify([p.data, r.data]) + fotosVer;
     if (as !== assinatura){ assinatura = as; renderSeguro(); }
   } catch (e) {
     setStatus('off');
@@ -409,8 +441,8 @@ const indice = o => aprov(o) + o.v;
 const n1 = x => x.toFixed(1).replace('.', ',');
 
 const novaDupla = () => ({ a: '', b: '', v: 0, d: 0 });
-/* confronto: dupla 1 = a,b (x vitórias) contra dupla 2 = c,d (y vitórias) */
-const novoConf = () => ({ a: '', b: '', c: '', d: '', x: 0, y: 0 });
+/* confronto = 1 jogo: dupla 1 (a,b) ganhou, dupla 2 (c,d) perdeu */
+const novoConf = () => ({ a: '', b: '', c: '', d: '' });
 
 /* posição de cada um antes do último dia de jogo do período (no DIA: posição no dia de jogo anterior) */
 function posAntes(rods, per, linhas){
@@ -466,7 +498,7 @@ function secCampeoes(){
     const tem = top && top.pts > 0;
     return `<button class="card champ ${gold ? 'gold' : ''}" ${tem ? `data-ficha="${esc(top.key)}"` : ''}>
       <div class="t"><span class="mono">${titulo}</span>${ic(icone)}</div>
-      <div class="n ${tem ? '' : 'vazio'}">${tem ? esc(top.nome) : '—'}</div>
+      <div class="n ${tem ? '' : 'vazio'}">${tem ? (foto(top.key) ? avatar(top.key, 'g') + ' ' : '') + esc(top.nome) : '—'}</div>
       <div class="mono">${tem ? `${top.pts} pts · ${top.v} vitória${top.v === 1 ? '' : 's'}` : vazio}</div>
     </button>`;
   };
@@ -500,11 +532,12 @@ function secRanking(){
   const safras = [...new Set([safraAtual(), U.safra, ...S.rodadas.map(r => r.safra)])].sort((a, b) => b - a);
   const top = rows[0];
   const temTop = top && top.pts > 0;
+  const comFoto = U.modo === 'jogadores' && rows.some(r => foto(r.key));
   const linhas = rows.map(r => {
     const i = posDe.get(r.key);
     const cls = i === 0 && r.pts > 0 ? 'c' : (total >= 8 && i >= total - 4) ? 'z' : i < 4 ? 'g' : '';
     const click = U.modo === 'jogadores' ? `class="click" data-ficha="${esc(r.key)}"` : '';
-    return `<tr ${click}><td><span class="pos ${cls}"><i></i>${i + 1}</span></td><td class="nmc">${esc(r.nome)}${seta(antes, r.key, i, U.per)}</td><td class="n">${r.j}</td><td class="n">${r.v}</td><td class="n">${r.d}</td><td class="n pts">${r.pts}</td></tr>`;
+    return `<tr ${click}><td><span class="pos ${cls}"><i></i>${i + 1}</span></td><td class="nmc">${comFoto ? avatar(r.key) : ''}${esc(r.nome)}${seta(antes, r.key, i, U.per)}</td><td class="n">${r.j}</td><td class="n">${r.v}</td><td class="n">${r.d}</td><td class="n pts">${r.pts}</td></tr>`;
   }).join('');
   return `<section id="ranking"><div class="wrap">
     <p class="eyebrow">Classificação</p>
@@ -535,7 +568,7 @@ function secRanking(){
       </div>
       <div style="color:var(--muted);font-size:18px">${temTop ? `${top.v} vitória${top.v === 1 ? '' : 's'} e ${top.d} derrota${top.d === 1 ? '' : 's'} neste período.` : 'Nenhum jogo lançado neste período.'}</div>
     </div>
-    <div class="card tbl">
+    <div class="card tbl ${comFoto ? 'cfoto' : ''}">
       <table><thead><tr><th>#</th><th>${U.modo === 'jogadores' ? 'JOGADOR' : 'DUPLA'}</th><th class="n">J</th><th class="n">V</th><th class="n">D</th><th class="n">PTS</th></tr></thead>
       <tbody>${linhas}</tbody></table>
       ${rows.length ? '' : `<div class="empty">${ic('trophy')}<h3>Nenhum resultado neste período.</h3><p>Cadastre as pessoas e lance a primeira rodada da safra.</p>
@@ -608,7 +641,7 @@ function secLancar(){
       <button class="chip ${cf ? 'on' : ''}" data-fmodo="confronto" style="letter-spacing:.06em">CONFRONTO</button>
       <button class="chip ${cf ? '' : 'on'}" data-fmodo="dupla" style="letter-spacing:.06em">SÓ UMA DUPLA</button>
     </div>
-    <p class="lead">${cf ? 'Coloque as duas duplas e as vitórias e derrotas da Dupla 1. <b>Lance uma vez só:</b> já vale para os 4 jogadores.' : 'Coloque a dupla e quantas vitórias e derrotas ela teve. Assim não conta em Quem ganha de quem.'}</p>
+    <p class="lead">${cf ? 'Cada confronto é um jogo: a Dupla 1 ganhou e a Dupla 2 perdeu. <b>Lance uma vez só:</b> já vale para os 4 jogadores.' : 'Coloque a dupla e quantas vitórias e derrotas ela teve. Assim não conta em Quem ganha de quem.'}</p>
     <div class="flabel">${ic('cal')}<span class="mono">Dia da rodada</span></div>
     <input class="inp" type="date" id="fData" value="${f.data}" max="${hoje()}">
     <p class="mono" style="margin:14px 0 22px">Safra ${s} · Encerra 31/03/${s}</p>
@@ -620,34 +653,26 @@ function secLancar(){
     <p class="mono resumo" id="resumo">${resumoTxt()}</p>
   </div></div></section>`;
 }
-function confPronto(x){ return x.a && x.b && x.c && x.d && new Set([x.a, x.b, x.c, x.d]).size === 4 && ((+x.x || 0) + (+x.y || 0)) > 0; }
-const confMexido = x => x.a || x.b || x.c || x.d || +x.x || +x.y;
-/* as derrotas da dupla 1 são as vitórias da dupla 2 */
-const outraTxt = x => `${x.c && x.d ? esc(duplaNome(x.c, x.d)) : 'Dupla 2'} fica com <b>${+x.y || 0}V</b> e <b>${+x.x || 0}D</b>, automático.`;
+function confPronto(x){ return x.a && x.b && x.c && x.d && new Set([x.a, x.b, x.c, x.d]).size === 4; }
+const confMexido = x => x.a || x.b || x.c || x.d;
 function cardsConf(ps){
   const f = U.form;
   return f.conf.map((x, i) => {
     const opts = (k, ph) => `<option value="">${ph}</option>` + ps.map(p => `<option value="${esc(p.id)}" ${p.id === x[k] ? 'selected' : ''} ${p.id !== x[k] && [x.a, x.b, x.c, x.d].includes(p.id) ? 'disabled' : ''}>${esc(p.nome)}</option>`).join('');
-    const nm = (p, q, alt) => p && q ? esc(duplaNome(p, q)) : alt;
     return `<div class="dupla-c" data-i="${i}">
       <div class="dupla-h"><span class="mono">Confronto ${i + 1}</span>${f.conf.length > 1 ? `<button class="xbtn" data-rm="${i}" aria-label="Remover confronto">${ic('x')}</button>` : ''}</div>
-      <p class="lado">Dupla 1</p>
+      <p class="lado">Dupla 1 <span class="res v">Vitória · +3</span></p>
       <select class="sel" data-f="a" aria-label="Dupla 1, jogador 1">${opts('a', 'Jogador 1')}</select>
       <select class="sel" data-f="b" aria-label="Dupla 1, jogador 2">${opts('b', 'Jogador 2')}</select>
-      <div class="vs"><span class="mono">contra</span></div>
-      <p class="lado">Dupla 2</p>
+      <div class="vs"><span class="mono">ganhou de</span></div>
+      <p class="lado">Dupla 2 <span class="res d">Derrota · 0</span></p>
       <select class="sel" data-f="c" aria-label="Dupla 2, jogador 1">${opts('c', 'Jogador 1')}</select>
       <select class="sel" data-f="d" aria-label="Dupla 2, jogador 2">${opts('d', 'Jogador 2')}</select>
-      <div class="placar">
-        <label><span class="mono">Vitórias<br>${nm(x.a, x.b, 'Dupla 1')}</span><input class="inp" data-f="x" type="number" inputmode="numeric" min="0" value="${+x.x || 0}"></label>
-        <label><span class="mono">Derrotas<br>${nm(x.a, x.b, 'Dupla 1')}</span><input class="inp" data-f="y" type="number" inputmode="numeric" min="0" value="${+x.y || 0}"></label>
-      </div>
-      <p class="note" data-outra style="margin-top:14px;font-size:15px">${outraTxt(x)}</p>
     </div>`; }).join('');
 }
 function resumoTxt(){
   if (U.form.modo === 'confronto'){
-    const p = U.form.conf.filter(confPronto), pts = p.reduce((n, x) => n + 3 * ((+x.x || 0) + (+x.y || 0)), 0);
+    const p = U.form.conf.filter(confPronto), pts = 3 * p.length;
     return `${p.length} confronto${p.length === 1 ? '' : 's'} pronto${p.length === 1 ? '' : 's'} · ${pts} pts somados na tabela`;
   }
   const prontas = U.form.duplas.filter(duplaPronta);
@@ -684,8 +709,11 @@ async function imagemDoDia(d){
   const W = 1080, rk = ranking(doDia(d), 'jogadores');
   /* empate de verdade (mesmos pontos, V e D) divide a posição */
   rk.forEach((o, i) => { const a = rk[i - 1]; o.pos = a && a.pts === o.pts && a.v === o.v && a.d === o.d ? a.pos : i + 1; });
-  const resto = rk.slice(3), H = 940 + (resto.length ? resto.length * 66 + 30 : 0);
+  const temF = rk.some(o => foto(o.key)), desce = temF ? 130 : 0;
+  const resto = rk.slice(3), H = 940 + desce + (resto.length ? resto.length * 66 + 30 : 0);
   try { await Promise.all(['800 60px "Barlow Condensed"', '600 30px Inter', '400 24px "JetBrains Mono"'].map(f => document.fonts.load(f, 'Áç1'))); } catch (e) {}
+  const imgs = {};
+  await Promise.all(rk.map(async o => { if (!foto(o.key)) return; const m = new Image(); m.src = foto(o.key); try { await m.decode(); imgs[o.key] = m; } catch (e) {} }));
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
   const c = cv.getContext('2d');
   const BC = '"Barlow Condensed",sans-serif', IN = 'Inter,sans-serif', MO = '"JetBrains Mono",monospace';
@@ -695,17 +723,26 @@ async function imagemDoDia(d){
     c.fillText(t, x, y, max || undefined);
   };
   const cx = (x, y, w, h, rd, cor) => { c.fillStyle = cor; c.beginPath(); c.roundRect(x, y, w, h, rd); c.fill(); };
+  const rosto = (o, x, y, rd, borda) => { /* círculo com a foto ou a primeira letra */
+    c.fillStyle = borda; c.beginPath(); c.arc(x, y, rd, 0, 7); c.fill();
+    const d = rd - Math.max(2, rd * .07);
+    c.save(); c.beginPath(); c.arc(x, y, d, 0, 7); c.clip();
+    if (imgs[o.key]) c.drawImage(imgs[o.key], x - d, y - d, d * 2, d * 2);
+    else { c.fillStyle = '#f6ecd4'; c.fillRect(x - d, y - d, d * 2, d * 2); txt([...o.nome][0].toUpperCase(), x, y + rd * .38, 800, Math.round(rd * 1.1), BC, '#9a581d', 'center'); }
+    c.restore();
+  };
   c.fillStyle = '#f6eedb'; c.fillRect(0, 0, W, H);
   c.strokeStyle = 'rgba(154,88,29,.07)'; c.lineWidth = 2;
   for (let i = 0; i <= Math.max(W, H); i += 72){ c.beginPath(); c.moveTo(i, 0); c.lineTo(i, H); c.moveTo(0, i); c.lineTo(W, i); c.stroke(); }
   txt('TRUCO DA USINA · CORURIPE', 60, 78, 400, 28, MO, '#9a581d');
   txt('PÓDIO DO DIA', 60, 206, 800, 112, BC, '#13221d');
   txt(`${diaLongo(d)} · ${nRod(doDia(d).length)}`, 60, 254, 600, 34, IN, '#6a716b');
-  const alt = { 1: 340, 2: 260, 3: 200 }, cor = { 1: '#ecb440', 2: '#cfd3cd', 3: '#d9a273' }, base = 840;
+  const alt = { 1: 340, 2: 260, 3: 200 }, cor = { 1: '#ecb440', 2: '#cfd3cd', 3: '#d9a273' }, base = 840 + desce;
   [[1, 60], [0, 390], [2, 720]].forEach(([i, x]) => {
     const o = rk[i]; if (!o) return;
     const h = alt[o.pos], y = base - h, m = x + 150;
     cx(x, y, 300, h, [22, 22, 0, 0], cor[o.pos]);
+    if (temF) rosto(o, m, y - 212, 84, cor[o.pos]);
     txt(o.nome.toUpperCase(), m, y - 66, 800, 62, BC, '#13221d', 'center', 300);
     txt(`${o.v}V · ${o.d}D`, m, y - 24, 600, 30, IN, '#6a716b', 'center');
     txt(`${o.pos}º`, m, y + 92, 800, 92, BC, '#13221d', 'center');
@@ -717,7 +754,8 @@ async function imagemDoDia(d){
     const y = base + 88 + i * 66;
     if (i){ c.fillStyle = '#e5dfd3'; c.fillRect(90, y - 45, 900, 2); }
     txt(`${o.pos}º`, 90, y, 400, 28, MO, '#6a716b');
-    txt(o.nome, 180, y, 600, 34, IN, '#13221d', 'left', 480);
+    if (temF) rosto(o, 186, y - 12, 25, '#efd9a4');
+    txt(o.nome, temF ? 228 : 180, y, 600, 34, IN, '#13221d', 'left', 440);
     txt(`${o.v}V · ${o.d}D`, 840, y, 400, 28, IN, '#6a716b', 'right');
     txt(`${o.pts} pts`, 990, y, 800, 40, BC, '#9a581d', 'right');
   });
@@ -776,7 +814,7 @@ function secJogadores(){
     <h2 class="h2">Ficha de cada um</h2>
     <p class="lead">Clique no nome para ver pontos, parceiros e lançar o seu resultado.</p>
     <div class="jog-top"><span class="mono">${ps.length} jogadores na safra</span><button class="btn-o" data-nova-pessoa>${ic('userPlus')}Cadastrar pessoa</button></div>
-    ${ps.length ? `<div class="pgrid">${ps.map(p => { const r = st.get(p.id); return `<button class="card pcard" data-ficha="${esc(p.id)}"><b>${esc(p.nome)}</b><span class="mono">${r ? r.pts : 0} pts · ${r ? r.j : 0} jogos</span></button>`; }).join('')}</div>`
+    ${ps.length ? `<div class="pgrid">${ps.map(p => { const r = st.get(p.id); return `<button class="card pcard" data-ficha="${esc(p.id)}">${avatar(p.id)}<b>${esc(p.nome)}</b><span class="mono">${r ? r.pts : 0} pts · ${r ? r.j : 0} jogos</span></button>`; }).join('')}</div>`
       : `<div class="dash empty">${ic('users')}<h3>Nenhuma pessoa cadastrada ainda.</h3><p>Cadastre a turma da usina para começar a lançar as duplas.</p><button class="btn-y" style="font-size:18px;padding:14px 26px" data-nova-pessoa>${ic('userPlus')}Cadastrar primeira pessoa</button></div>`}
   </div></section>`;
 }
@@ -838,6 +876,42 @@ function novaPessoa(depois){
   });
 }
 
+/* recorte da foto: arrasta para posicionar e usa a barra para aproximar; salva 320 x 320 em JPEG */
+async function recortarFoto(id, arq){
+  const url = URL.createObjectURL(arq), im = new Image(); im.src = url;
+  try { await im.decode(); } catch (e) { URL.revokeObjectURL(url); return toast('Não consegui abrir essa foto. Tente outra, em JPG ou PNG.'); }
+  const T = 320, min = T / Math.min(im.naturalWidth, im.naturalHeight);
+  let z = 1, x = (T - im.naturalWidth * min) / 2, y = (T - im.naturalHeight * min) / 2;
+  abrir(`<h2>Ajustar foto</h2><p style="color:var(--muted);margin:6px 0 0">Arraste para centralizar o rosto.</p>
+    <canvas class="corte" id="cvF" width="${T}" height="${T}"></canvas>
+    <label class="lbl">Aproximar</label><input type="range" id="zF" min="1" max="4" step="0.01" value="1" style="width:100%;accent-color:var(--yellow)">
+    <div class="row"><button class="btn-o" id="mN">Cancelar</button><button class="btn-y" id="mF">${ic('check')}Salvar foto</button></div>`, s => {
+    const cv = s.querySelector('#cvF'), c = cv.getContext('2d');
+    const des = () => {
+      const w = im.naturalWidth * min * z, h = im.naturalHeight * min * z;
+      x = Math.min(0, Math.max(T - w, x)); y = Math.min(0, Math.max(T - h, y));
+      c.fillStyle = '#fff'; c.fillRect(0, 0, T, T); c.imageSmoothingQuality = 'high'; c.drawImage(im, x, y, w, h);
+    };
+    des();
+    s.querySelector('#zF').oninput = e => { const n = +e.target.value, k = n / z; x = T / 2 - (T / 2 - x) * k; y = T / 2 - (T / 2 - y) * k; z = n; des(); };
+    let de = null;
+    cv.onpointerdown = e => { de = [e.clientX, e.clientY]; cv.setPointerCapture(e.pointerId); };
+    cv.onpointermove = e => { if (!de) return; const k = T / cv.clientWidth; x += (e.clientX - de[0]) * k; y += (e.clientY - de[1]) * k; de = [e.clientX, e.clientY]; des(); };
+    cv.onpointerup = cv.onpointercancel = () => { de = null; };
+    s.querySelector('#mN').onclick = () => { URL.revokeObjectURL(url); abrirFicha(id); };
+    const bt = s.querySelector('#mF');
+    bt.onclick = async () => {
+      bt.disabled = true;
+      let q = .85, d = cv.toDataURL('image/jpeg', q);
+      while (d.length > 60000 && q > .3) d = cv.toDataURL('image/jpeg', q -= .1);
+      const em = Date.now();
+      try { await gravar('truco_fotos', { id, foto: d, atualizado_em: em }); } catch (err) { bt.disabled = false; return falhou('salvar a foto'); }
+      F[id] = { foto: d, em }; guardarFotos(); URL.revokeObjectURL(url); setStatus('ok'); render(); abrirFicha(id);
+      toast(`<span class="tt">Foto salva</span>Já aparece no ranking e no pódio.`);
+    };
+  });
+}
+
 function abrirFicha(id){
   const p = S.pessoas[id]; if (!p) return;
   const sa = safraAtual();
@@ -860,6 +934,9 @@ function abrirFicha(id){
       <h2 id="fNome">${esc(p.nome)}</h2>
       <button class="btn-o" id="bEd" style="padding:9px 14px">${ic('pencil', 'width:16px;height:16px')}Editar nome</button>
     </div>
+    <div style="display:flex;align-items:center;gap:14px;margin:12px 0">${avatar(id, 'g')}<div style="display:flex;flex-wrap:wrap;gap:8px">
+      <label class="btn-o" style="padding:9px 14px">${foto(id) ? 'Trocar foto' : 'Colocar foto'}<input type="file" id="fFoto" accept="image/*" style="position:absolute;width:1px;height:1px;opacity:0"></label>
+      ${foto(id) ? '<button class="btn-o" id="bTiraF" style="padding:9px 14px">Remover</button>' : ''}</div></div>
     <form id="fEd" hidden><label class="lbl">Novo nome</label><input class="txt" name="nome" maxlength="40" value="${esc(p.nome)}" required>
       <div class="row"><button type="button" class="btn-o" id="eN">Cancelar</button><button class="btn-y" id="eOk">${ic('check')}Salvar nome</button></div></form>
     <p class="mono" style="margin:4px 0 0">Safra ${sa}${pos >= 0 ? ` · ${pos + 1}º lugar` : ''}</p>
@@ -870,6 +947,12 @@ function abrirFicha(id){
     ${ultimas.length ? `<ul class="flist">${ultimas.map(u => `<li><span>${diaLabel(u.data)} · com ${esc(nome(u.o))}</span><span>${u.v}V · ${u.d}D</span></li>`).join('')}</ul>` : '<p style="color:var(--muted);margin:6px 0">Nenhum resultado lançado.</p>'}
     <button class="btn-y btn-big" id="bLanc" style="margin-top:22px">${ic('plus')}Lançar meu resultado</button>
     <button class="danger" id="bDel">Apagar pessoa</button>`, s => {
+    s.querySelector('#fFoto').onchange = e => { const a = e.target.files[0]; if (a) recortarFoto(id, a); };
+    const tf = s.querySelector('#bTiraF');
+    if (tf) tf.onclick = () => confirmar('Remover a foto?', `${p.nome} volta a aparecer só com a letra.`, 'Remover', async () => {
+      try { await apagar('truco_fotos', id); } catch (err) { return falhou('remover a foto'); }
+      delete F[id]; guardarFotos(); render(); abrirFicha(id);
+    });
     const fEd = s.querySelector('#fEd');
     s.querySelector('#bEd').onclick = () => { fEd.hidden = false; s.querySelector('#bEd').hidden = true; fEd.querySelector('input').focus(); };
     s.querySelector('#eN').onclick = () => { fEd.hidden = true; s.querySelector('#bEd').hidden = false; };
@@ -900,7 +983,7 @@ function abrirFicha(id){
       const jogos = S.rodadas.some(r => r.duplas.some(x => x.a === id || x.b === id));
       confirmar(`Apagar ${p.nome}?`, jogos ? 'Os resultados já lançados continuam na tabela, mas o nome aparece como "Pessoa removida".' : 'Essa pessoa ainda não tem resultados lançados.', 'Apagar', async () => {
         try { await apagar('truco_pessoas', id); } catch (err) { return falhou('apagar'); }
-        delete S.pessoas[id];
+        delete S.pessoas[id]; delete F[id]; guardarFotos();
         U.form.duplas.forEach(x => { if (x.a === id) x.a = ''; if (x.b === id) x.b = ''; });
         U.form.conf.forEach(x => { for (const k of 'abcd') if (x[k] === id) x[k] = ''; });
         if (U.pessoa === id) U.pessoa = '';
@@ -925,10 +1008,10 @@ function montarRodadas(){
   const f = U.form, base = () => ({ id: novoId(), data: f.data, safra: safraDe(f.data), criadoEm: Date.now() });
   if (f.modo === 'confronto'){
     const i = f.conf.findIndex(x => !confPronto(x) && confMexido(x));
-    if (i >= 0){ toast(`O Confronto ${i + 1} está incompleto: escolha os 4 jogadores e lance V ou D.`); return null; }
+    if (i >= 0){ toast(`O Confronto ${i + 1} está incompleto: escolha os 4 jogadores.`); return null; }
     const p = f.conf.filter(confPronto);
-    if (!p.length){ toast('Escolha os 4 jogadores e lance as vitórias ou derrotas da Dupla 1.'); return null; }
-    return p.map(x => { const v = +x.x || 0, y = +x.y || 0; return { ...base(), duplas: [{ a: x.a, b: x.b, v, d: y, c: [x.c, x.d] }, { a: x.c, b: x.d, v: y, d: v, c: [x.a, x.b] }] }; });
+    if (!p.length){ toast('Escolha quem ganhou (Dupla 1) e quem perdeu (Dupla 2).'); return null; }
+    return p.map(x => ({ ...base(), duplas: [{ a: x.a, b: x.b, v: 1, d: 0, c: [x.c, x.d] }, { a: x.c, b: x.d, v: 0, d: 1, c: [x.a, x.b] }] }));
   }
   const i = f.duplas.findIndex(x => !duplaPronta(x) && (x.a || x.b || +x.v || +x.d));
   if (i >= 0){ toast(`A Dupla ${i + 1} está incompleta: escolha os 2 jogadores e lance V ou D.`); return null; }
@@ -1008,7 +1091,6 @@ document.addEventListener('input', e => {
   const x = listaForm()[+c.dataset.i];
   x[t.dataset.f] = Math.max(0, parseInt(t.value, 10) || 0);
   const pt = c.querySelector('[data-pts]'); if (pt) pt.textContent = 3 * x.v;
-  const ou = c.querySelector('[data-outra]'); if (ou) ou.innerHTML = outraTxt(x);
   $('#resumo').textContent = resumoTxt();
 });
 document.addEventListener('focusin', e => { if (e.target.matches('.inp[type=number]')) e.target.select(); });
