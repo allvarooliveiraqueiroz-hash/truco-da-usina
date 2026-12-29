@@ -541,7 +541,7 @@ function secRanking(){
   const safras = [...new Set([safraAtual(), U.safra, ...S.rodadas.map(r => r.safra)])].sort((a, b) => b - a);
   const top = rows[0];
   const temTop = top && top.pts > 0;
-  const comFoto = U.modo === 'jogadores' && rows.some(r => foto(r.key));
+  const comFoto = U.modo === 'jogadores';
   const linhas = rows.map(r => {
     const i = posDe.get(r.key);
     const cls = i === 0 && r.pts > 0 ? 'c' : (total >= 8 && i >= total - 4) ? 'z' : i < 4 ? 'g' : '';
