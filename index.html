@@ -608,7 +608,7 @@ function secLancar(){
       <button class="chip ${cf ? 'on' : ''}" data-fmodo="confronto" style="letter-spacing:.06em">CONFRONTO</button>
       <button class="chip ${cf ? '' : 'on'}" data-fmodo="dupla" style="letter-spacing:.06em">SÓ UMA DUPLA</button>
     </div>
-    <p class="lead">${cf ? 'Coloque as duas duplas e quantas cada uma ganhou. <b>Lance uma vez só:</b> já vale para os 4 jogadores.' : 'Coloque a dupla e quantas vitórias e derrotas ela teve. Assim não conta em Quem ganha de quem.'}</p>
+    <p class="lead">${cf ? 'Coloque as duas duplas e as vitórias e derrotas da Dupla 1. <b>Lance uma vez só:</b> já vale para os 4 jogadores.' : 'Coloque a dupla e quantas vitórias e derrotas ela teve. Assim não conta em Quem ganha de quem.'}</p>
     <div class="flabel">${ic('cal')}<span class="mono">Dia da rodada</span></div>
     <input class="inp" type="date" id="fData" value="${f.data}" max="${hoje()}">
     <p class="mono" style="margin:14px 0 22px">Safra ${s} · Encerra 31/03/${s}</p>
@@ -622,6 +622,8 @@ function secLancar(){
 }
 function confPronto(x){ return x.a && x.b && x.c && x.d && new Set([x.a, x.b, x.c, x.d]).size === 4 && ((+x.x || 0) + (+x.y || 0)) > 0; }
 const confMexido = x => x.a || x.b || x.c || x.d || +x.x || +x.y;
+/* as derrotas da dupla 1 são as vitórias da dupla 2 */
+const outraTxt = x => `${x.c && x.d ? esc(duplaNome(x.c, x.d)) : 'Dupla 2'} fica com <b>${+x.y || 0}V</b> e <b>${+x.x || 0}D</b>, automático.`;
 function cardsConf(ps){
   const f = U.form;
   return f.conf.map((x, i) => {
@@ -637,9 +639,10 @@ function cardsConf(ps){
       <select class="sel" data-f="c" aria-label="Dupla 2, jogador 1">${opts('c', 'Jogador 1')}</select>
       <select class="sel" data-f="d" aria-label="Dupla 2, jogador 2">${opts('d', 'Jogador 2')}</select>
       <div class="placar">
-        <label><span class="mono">Vitórias ${nm(x.a, x.b, 'dupla 1')}</span><input class="inp" data-f="x" type="number" inputmode="numeric" min="0" value="${+x.x || 0}"></label>
-        <label><span class="mono">Vitórias ${nm(x.c, x.d, 'dupla 2')}</span><input class="inp" data-f="y" type="number" inputmode="numeric" min="0" value="${+x.y || 0}"></label>
+        <label><span class="mono">Vitórias<br>${nm(x.a, x.b, 'Dupla 1')}</span><input class="inp" data-f="x" type="number" inputmode="numeric" min="0" value="${+x.x || 0}"></label>
+        <label><span class="mono">Derrotas<br>${nm(x.a, x.b, 'Dupla 1')}</span><input class="inp" data-f="y" type="number" inputmode="numeric" min="0" value="${+x.y || 0}"></label>
       </div>
+      <p class="note" data-outra style="margin-top:14px;font-size:15px">${outraTxt(x)}</p>
     </div>`; }).join('');
 }
 function resumoTxt(){
@@ -922,9 +925,9 @@ function montarRodadas(){
   const f = U.form, base = () => ({ id: novoId(), data: f.data, safra: safraDe(f.data), criadoEm: Date.now() });
   if (f.modo === 'confronto'){
     const i = f.conf.findIndex(x => !confPronto(x) && confMexido(x));
-    if (i >= 0){ toast(`O Confronto ${i + 1} está incompleto: escolha os 4 jogadores e quantas cada dupla ganhou.`); return null; }
+    if (i >= 0){ toast(`O Confronto ${i + 1} está incompleto: escolha os 4 jogadores e lance V ou D.`); return null; }
     const p = f.conf.filter(confPronto);
-    if (!p.length){ toast('Escolha os 4 jogadores e quantas cada dupla ganhou.'); return null; }
+    if (!p.length){ toast('Escolha os 4 jogadores e lance as vitórias ou derrotas da Dupla 1.'); return null; }
     return p.map(x => { const v = +x.x || 0, y = +x.y || 0; return { ...base(), duplas: [{ a: x.a, b: x.b, v, d: y, c: [x.c, x.d] }, { a: x.c, b: x.d, v: y, d: v, c: [x.a, x.b] }] }; });
   }
   const i = f.duplas.findIndex(x => !duplaPronta(x) && (x.a || x.b || +x.v || +x.d));
@@ -1005,6 +1008,7 @@ document.addEventListener('input', e => {
   const x = listaForm()[+c.dataset.i];
   x[t.dataset.f] = Math.max(0, parseInt(t.value, 10) || 0);
   const pt = c.querySelector('[data-pts]'); if (pt) pt.textContent = 3 * x.v;
+  const ou = c.querySelector('[data-outra]'); if (ou) ou.innerHTML = outraTxt(x);
   $('#resumo').textContent = resumoTxt();
 });
 document.addEventListener('focusin', e => { if (e.target.matches('.inp[type=number]')) e.target.select(); });
