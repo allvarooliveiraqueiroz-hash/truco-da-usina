@@ -107,7 +107,6 @@ h1 em{font-style:normal;color:var(--brown);display:block}
 .tbl th.n,.tbl td.n{text-align:center;width:42px}
 .tbl th:first-child,.tbl td:first-child{padding-left:22px;width:52px}
 .tbl tr.click{cursor:pointer}
-@media(max-width:480px){.tbl th.n,.tbl td.n{width:32px;padding-left:4px;padding-right:4px}.tbl th{letter-spacing:.06em}.tbl th:first-child,.tbl td:first-child{padding-left:14px;width:44px}.tbl td.pts{padding-right:10px}}
 .tbl td.pts{font:800 22px "Barlow Condensed",sans-serif;color:var(--brown)}
 .tbl .pos{display:inline-flex;align-items:center;gap:6px;font:500 13px "JetBrains Mono",monospace}
 .tbl .pos i{width:8px;height:8px;border-radius:50%;background:transparent}
@@ -460,7 +459,7 @@ function secRanking(){
     const i = posDe.get(r.key);
     const cls = i === 0 && r.pts > 0 ? 'c' : (total >= 8 && i >= total - 4) ? 'z' : i < 4 ? 'g' : '';
     const click = U.modo === 'jogadores' ? `class="click" data-ficha="${esc(r.key)}"` : '';
-    return `<tr ${click}><td><span class="pos ${cls}"><i></i>${i + 1}</span></td><td class="nmc">${esc(r.nome)}</td><td class="n">${r.j}</td><td class="n">${r.v}</td><td class="n">${r.d}</td><td class="n">${Math.round(aprov(r))}%</td><td class="n pts">${r.pts}</td></tr>`;
+    return `<tr ${click}><td><span class="pos ${cls}"><i></i>${i + 1}</span></td><td class="nmc">${esc(r.nome)}</td><td class="n">${r.j}</td><td class="n">${r.v}</td><td class="n">${r.d}</td><td class="n pts">${r.pts}</td></tr>`;
   }).join('');
   return `<section id="ranking"><div class="wrap">
     <p class="eyebrow">Classificação</p>
@@ -492,7 +491,7 @@ function secRanking(){
       <div style="color:var(--muted);font-size:18px">${temTop ? `${top.v} vitória${top.v === 1 ? '' : 's'} e ${top.d} derrota${top.d === 1 ? '' : 's'} neste período.` : 'Nenhum jogo lançado neste período.'}</div>
     </div>
     <div class="card tbl">
-      <table><thead><tr><th>#</th><th>${U.modo === 'jogadores' ? 'JOGADOR' : 'DUPLA'}</th><th class="n">J</th><th class="n">V</th><th class="n">D</th><th class="n">%</th><th class="n">PTS</th></tr></thead>
+      <table><thead><tr><th>#</th><th>${U.modo === 'jogadores' ? 'JOGADOR' : 'DUPLA'}</th><th class="n">J</th><th class="n">V</th><th class="n">D</th><th class="n">PTS</th></tr></thead>
       <tbody>${linhas}</tbody></table>
       ${rows.length ? '' : `<div class="empty">${ic('trophy')}<h3>Nenhum resultado neste período.</h3><p>Cadastre as pessoas e lance a primeira rodada da safra.</p>
         <button class="btn-y" style="font-size:18px;padding:14px 26px" ${Object.keys(S.pessoas).length ? 'data-ir="duplas">Lançar rodada' : 'data-nova-pessoa>Cadastrar pessoa'}</button></div>`}
