@@ -31,5 +31,6 @@ Origem do `index.html`: artifact "Truco da Usina · Coruripe (Netlify)".
 | Imagem do pódio | `imagemPodio()` e `compartilharPodio()` |
 | Jogadores / ficha | `secJogadores()` / `abrirFicha()` |
 | Fotos dos jogadores | `carregarFotos()`, `avatar()` e `recortarFoto()` |
+| Tirar do ranking / voltar | `fora` na pessoa: `ativo()`, `mudarFora()` e a lista em `secJogadores()` |
 | Regras | `secRegras()` |
 | Conexão com o banco | `SUPA_URL`, `carregar()`, `gravar()`, `apagar()` |

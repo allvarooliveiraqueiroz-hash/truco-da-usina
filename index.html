@@ -194,6 +194,7 @@ html.dark .res.v{color:#4fb883}html.dark .res.d{color:#ef7d6f}
 .nmc .av{margin-right:9px}
 @media(max-width:480px){.cfoto th.n,.cfoto td.n{width:32px;padding-left:3px;padding-right:3px}.cfoto th{letter-spacing:.06em}.cfoto th:first-child,.cfoto td:first-child{padding-left:14px;width:42px;padding-right:4px}.cfoto .av{width:24px;height:24px;margin-right:6px}.cfoto .mv{margin-left:4px}}
 .av.g{width:64px;height:64px;font-size:32px}
+.pfora .pcard{border-style:dashed;background:transparent}.pfora .av{filter:grayscale(1)}
 .pcard .av{width:48px;height:48px;font-size:24px;margin-bottom:10px}
 .corte{display:block;width:min(280px,100%);aspect-ratio:1;margin:18px auto 0;border-radius:50%;touch-action:none;cursor:grab;background:var(--line)}
 
@@ -337,9 +338,9 @@ function setStatus(estado){
   st.textContent = estado === 'ok' ? 'CORURIPE · ONLINE' : estado === 'off' ? 'SEM CONEXÃO' : 'CONECTANDO…';
 }
 
-const rowPessoa = p => ({ id: p.id, nome: p.nome, criado_em: p.criadoEm || Date.now() });
+const rowPessoa = p => ({ id: p.id, nome: p.nome, criado_em: p.criadoEm || Date.now(), fora: !!p.fora });
 const rowRodada = r => ({ id: r.id, data: r.data, safra: r.safra, criado_em: r.criadoEm || Date.now(), duplas: r.duplas });
-const dePessoa = x => ({ id: x.id, nome: x.nome, criadoEm: Number(x.criado_em) });
+const dePessoa = x => ({ id: x.id, nome: x.nome, criadoEm: Number(x.criado_em), fora: !!x.fora });
 const deRodada = x => ({ id: x.id, data: x.data, safra: x.safra, criadoEm: Number(x.criado_em), duplas: (x.duplas || []).map(d => ({ a: d.a, b: d.b, v: +d.v || 0, d: +d.d || 0, ...(Array.isArray(d.c) && d.c.length === 2 ? { c: d.c } : {}) })) });
 
 async function gravar(tabela, row){
@@ -427,14 +428,17 @@ document.addEventListener('focusout', e => {
 
 const nome = id => S.pessoas[id] ? S.pessoas[id].nome : 'Pessoa removida';
 const duplaNome = (a, b) => `${nome(a)} & ${nome(b)}`;
-const pessoasOrd = () => Object.values(S.pessoas).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+/* quem sai do ranking continua cadastrado (fora = true) e com o nome nas rodadas antigas */
+const ativo = id => !!S.pessoas[id] && !S.pessoas[id].fora;
+const pessoasOrd = (fora = false) => Object.values(S.pessoas).filter(p => !!p.fora === fora).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
 
-function ranking(rods, modo){
+function ranking(rods, modo, todos = false){
   const m = {};
   for (const r of rods) for (const x of r.duplas){
     const v = +x.v || 0, d = +x.d || 0;
     const ks = modo === 'duplas' ? [[[x.a, x.b].sort().join('|'), [x.a, x.b]]] : [[x.a, [x.a]], [x.b, [x.b]]];
     for (const [k, ids] of ks){
+      if (!todos && !ids.every(ativo)) continue;
       const o = m[k] || (m[k] = { key: k, ids, j: 0, v: 0, d: 0, pts: 0 });
       o.j += v + d; o.v += v; o.d += d; o.pts += 3 * v;
     }
@@ -493,7 +497,7 @@ function secInicio(){
     <p class="hero-p">Vitória vale <b>3 pontos</b>, derrota vale <b>0</b>. Cada jogador tem sua ficha: lance o seu resultado, suba no G4 e fuja do Z4 — do dia até a safra.</p>
     <div class="stats">
       <div class="card stat"><div class="t"><span class="mono">Duplas hoje</span>${ic('layers')}</div><div class="v">${duplasHoje}</div></div>
-      <div class="card stat"><div class="t"><span class="mono">Jogadores na safra</span>${ic('users')}</div><div class="v">${Object.keys(S.pessoas).length}</div></div>
+      <div class="card stat"><div class="t"><span class="mono">Jogadores na safra</span>${ic('users')}</div><div class="v">${pessoasOrd().length}</div></div>
       <div class="card stat"><div class="t"><span class="mono">Rodadas lançadas</span>${ic('cal')}</div><div class="v">${rodSafra.length}</div></div>
       <div class="card stat gold" ${lider && lider.pts ? `data-ficha="${esc(lider.key)}" style="cursor:pointer"` : ''}><div class="t"><span class="mono">Líder da safra</span>${ic('crown')}</div><div class="v">${lider && lider.pts ? esc(lider.nome) : '—'}</div></div>
     </div>
@@ -832,7 +836,7 @@ function secConfrontos(){
   let corpo;
   if (!ps.length) corpo = `<div class="dash empty">${ic('users')}<h3>Nenhum confronto lançado ainda.</h3><p>Começa a contar no primeiro lançamento feito em Confronto. As rodadas antigas não dizem contra quem foi.</p><button class="btn-y" data-ir="duplas">Lançar confronto</button></div>`;
   else {
-    const id = com.has(U.cfP) && S.pessoas[U.cfP] ? U.cfP : ps[0].id, ls = contra(id);
+    const id = com.has(U.cfP) && ativo(U.cfP) ? U.cfP : ps[0].id, ls = contra(id);
     const f = ls[0], k = ls[ls.length - 1];
     const cartao = (t, o, ok) => `<div class="card"><span class="mono">${t}</span><b>${ok ? esc(nome(o.id)) : '—'}</b><span style="color:var(--muted);font-size:14px">${ok ? `${o.v}V · ${o.d}D contra` : 'Ninguém por enquanto'}</span></div>`;
     corpo = `<div class="flabel">${ic('user')}<span class="mono">Jogador</span></div>
@@ -851,15 +855,19 @@ function secConfrontos(){
 }
 
 function secJogadores(){
-  const ps = pessoasOrd();
-  const st = new Map(ranking(S.rodadas.filter(r => r.safra === safraAtual()), 'jogadores').map(r => [r.key, r]));
+  const ps = pessoasOrd(), fora = pessoasOrd(true);
+  const st = new Map(ranking(S.rodadas.filter(r => r.safra === safraAtual()), 'jogadores', true).map(r => [r.key, r]));
+  const cartao = p => { const r = st.get(p.id); return `<button class="card pcard" data-ficha="${esc(p.id)}">${avatar(p.id)}<b>${esc(p.nome)}</b><span class="mono">${r ? r.pts : 0} pts · ${r ? r.j : 0} jogos</span></button>`; };
   return `<section id="jogadores"><div class="wrap">
     <p class="eyebrow">Jogadores</p>
     <h2 class="h2">Ficha de cada um</h2>
     <p class="lead">Clique no nome para ver pontos, parceiros e lançar o seu resultado.</p>
     <div class="jog-top"><span class="mono">${ps.length} jogadores na safra</span><button class="btn-o" data-nova-pessoa>${ic('userPlus')}Cadastrar pessoa</button></div>
-    ${ps.length ? `<div class="pgrid">${ps.map(p => { const r = st.get(p.id); return `<button class="card pcard" data-ficha="${esc(p.id)}">${avatar(p.id)}<b>${esc(p.nome)}</b><span class="mono">${r ? r.pts : 0} pts · ${r ? r.j : 0} jogos</span></button>`; }).join('')}</div>`
+    ${ps.length ? `<div class="pgrid">${ps.map(cartao).join('')}</div>`
       : `<div class="dash empty">${ic('users')}<h3>Nenhuma pessoa cadastrada ainda.</h3><p>Cadastre a turma da usina para começar a lançar as duplas.</p><button class="btn-y" style="font-size:18px;padding:14px 26px" data-nova-pessoa>${ic('userPlus')}Cadastrar primeira pessoa</button></div>`}
+    ${fora.length ? `<h3 class="h2" style="font-size:32px;margin:38px 0 6px">Fora do ranking</h3>
+    <p class="note" style="margin:0 0 18px">Não fazem mais parte do ranking, mas o cadastro e os jogos continuam guardados.</p>
+    <div class="pgrid pfora">${fora.map(cartao).join('')}</div>` : ''}
   </div></section>`;
 }
 
@@ -909,7 +917,8 @@ function novaPessoa(depois){
       e.preventDefault();
       const n = inp.value.trim().replace(/\s+/g, ' ');
       if (!n) return;
-      if (Object.values(S.pessoas).some(p => p.nome.toLowerCase() === n.toLowerCase())){ toast('Já existe alguém com esse nome.'); return; }
+      const ja = Object.values(S.pessoas).find(p => p.nome.toLowerCase() === n.toLowerCase());
+      if (ja){ toast(ja.fora ? `${esc(ja.nome)} já tem cadastro em Fora do ranking. Abra a ficha e toque em Voltar para o ranking.` : 'Já existe alguém com esse nome.'); return; }
       const p = { id: novoId(), nome: n, criadoEm: Date.now() };
       const bt = s.querySelector('#mOk'); bt.disabled = true;
       try { await gravar('truco_pessoas', rowPessoa(p)); } catch (err) { bt.disabled = false; return falhou('cadastrar'); }
@@ -958,11 +967,12 @@ async function recortarFoto(id, arq){
 
 function abrirFicha(id){
   const p = S.pessoas[id]; if (!p) return;
+  const temJogo = S.rodadas.some(r => r.duplas.some(x => x.a === id || x.b === id));
   const sa = safraAtual();
   const rodsSafra = S.rodadas.filter(r => r.safra === sa);
   const rk = ranking(rodsSafra, 'jogadores');
   const pos = rk.findIndex(r => r.key === id);
-  const me = rk[pos] || { j: 0, v: 0, d: 0, pts: 0 };
+  const me = ranking(rodsSafra, 'jogadores', true).find(r => r.key === id) || { j: 0, v: 0, d: 0, pts: 0 };
   const parc = {};
   const ultimas = [];
   for (const r of [...S.rodadas].sort((a, b) => b.data.localeCompare(a.data))) for (const x of r.duplas){
@@ -983,14 +993,15 @@ function abrirFicha(id){
       ${foto(id) ? '<button class="btn-o" id="bTiraF" style="padding:9px 14px">Remover</button>' : ''}</div></div>
     <form id="fEd" hidden><label class="lbl">Novo nome</label><input class="txt" name="nome" maxlength="40" value="${esc(p.nome)}" required>
       <div class="row"><button type="button" class="btn-o" id="eN">Cancelar</button><button class="btn-y" id="eOk">${ic('check')}Salvar nome</button></div></form>
-    <p class="mono" style="margin:4px 0 0">Safra ${sa}${pos >= 0 ? ` · ${pos + 1}º lugar` : ''}</p>
+    <p class="mono" style="margin:4px 0 0">Safra ${sa}${p.fora ? ' · Fora do ranking' : pos >= 0 ? ` · ${pos + 1}º lugar` : ''}</p>
     <div class="fstats"><div><b>${me.j}</b><span class="mono">J</span></div><div><b>${me.v}</b><span class="mono">V</span></div><div><b>${me.d}</b><span class="mono">D</span></div><div class="p"><b>${me.pts}</b><span class="mono">PTS</span></div></div>
     <span class="lbl">Parceiros</span>
     ${parcs.length ? `<ul class="flist">${parcs.map(([o, q]) => `<li><span>${esc(nome(o))}</span><span>${q.v}V em ${q.j} jogos</span></li>`).join('')}</ul>` : '<p style="color:var(--muted);margin:6px 0">Ainda não jogou com ninguém.</p>'}
     <span class="lbl">Últimos resultados</span>
     ${ultimas.length ? `<ul class="flist">${ultimas.map(u => `<li><span>${diaLabel(u.data)} · com ${esc(nome(u.o))}</span><span>${u.v}V · ${u.d}D</span></li>`).join('')}</ul>` : '<p style="color:var(--muted);margin:6px 0">Nenhum resultado lançado.</p>'}
-    <button class="btn-y btn-big" id="bLanc" style="margin-top:22px">${ic('plus')}Lançar meu resultado</button>
-    <button class="danger" id="bDel">Apagar pessoa</button>`, s => {
+    ${p.fora ? `<button class="btn-y btn-big" id="bVolta" style="margin-top:22px">Voltar para o ranking</button>`
+      : `<button class="btn-y btn-big" id="bLanc" style="margin-top:22px">${ic('plus')}Lançar meu resultado</button>
+    <button class="danger" id="bDel">${temJogo ? 'Tirar do ranking' : 'Apagar pessoa'}</button>`}`, s => {
     s.querySelector('#fFoto').onchange = e => { const a = e.target.files[0]; if (a) recortarFoto(id, a); };
     const tf = s.querySelector('#bTiraF');
     if (tf) tf.onclick = () => confirmar('Remover a foto?', `${p.nome} volta a aparecer só com a letra.`, 'Remover', async () => {
@@ -1012,6 +1023,14 @@ function abrirFicha(id){
       s.querySelector('#fNome').textContent = n; fEd.hidden = true; s.querySelector('#bEd').hidden = false;
       toast(`<span class="tt">Nome atualizado</span>${esc(antigo)} agora é <b style="color:var(--yellow)">${esc(n)}</b> em todo o app.`);
     };
+    const mudarFora = async fora => {
+      try { await gravar('truco_pessoas', rowPessoa({ ...p, fora })); } catch (err) { falhou(fora ? 'tirar do ranking' : 'voltar para o ranking'); return false; }
+      p.fora = fora; salvarLocal(); setStatus('ok'); return true;
+    };
+    if (p.fora){
+      s.querySelector('#bVolta').onclick = async () => { if (await mudarFora(false)){ fechar(); render(); toast(`<span class="tt">${esc(p.nome)}</span>voltou para o ranking com os jogos de antes.`); } };
+      return;
+    }
     s.querySelector('#bLanc').onclick = () => {
       fechar();
       const f = U.form;
@@ -1024,14 +1043,17 @@ function abrirFicha(id){
       render(); irPara('duplas');
     };
     s.querySelector('#bDel').onclick = () => {
-      const jogos = S.rodadas.some(r => r.duplas.some(x => x.a === id || x.b === id));
-      confirmar(`Apagar ${p.nome}?`, jogos ? 'Os resultados já lançados continuam na tabela, mas o nome aparece como "Pessoa removida".' : 'Essa pessoa ainda não tem resultados lançados.', 'Apagar', async () => {
-        try { await apagar('truco_pessoas', id); } catch (err) { return falhou('apagar'); }
-        delete S.pessoas[id]; delete F[id]; guardarFotos();
+      confirmar(temJogo ? `Tirar ${p.nome} do ranking?` : `Apagar ${p.nome}?`, temJogo ? 'Sai do ranking, do pódio e do gráfico. O cadastro e os jogos ficam guardados em "Fora do ranking", no fim da lista de jogadores, e dá para voltar quando quiser.' : 'Essa pessoa ainda não tem resultados lançados.', temJogo ? 'Tirar do ranking' : 'Apagar', async () => {
+        if (temJogo){ if (!await mudarFora(true)) return; }
+        else {
+          try { await apagar('truco_pessoas', id); } catch (err) { return falhou('apagar'); }
+          delete S.pessoas[id]; delete F[id]; guardarFotos();
+        }
         U.form.duplas.forEach(x => { if (x.a === id) x.a = ''; if (x.b === id) x.b = ''; });
         U.form.conf.forEach(x => { for (const k of 'abcd') if (x[k] === id) x[k] = ''; });
         if (U.pessoa === id) U.pessoa = '';
         salvarLocal(); render();
+        if (temJogo) toast(`<span class="tt">${esc(p.nome)}</span>saiu do ranking. O cadastro continua no fim da lista de jogadores.`);
       });
     };
   });
